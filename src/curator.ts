@@ -31,6 +31,7 @@ const PREVIEW_PORT = 3204;
 function tirionPrompt(task: SuiteTask, gaps: any[], diff: string, qaCmd: string, actionList: string) {
   return `Add regression test scenarios to this repository (Alfred, an AI QA system). This is a small, focused job:
 write YAML files only, verify them, done. Do not explore beyond the files named here and do not write scripts.
+To read a file, use the shell (\`cat <file>\`): the read_slice tool fails on YAML files in this setup.
 
 Ticket ${task.ticket}: ${task.summary}
 These acceptance criteria have no scenario yet:
