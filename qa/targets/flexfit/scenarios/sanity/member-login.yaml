@@ -1,0 +1,8 @@
+id: SAN-MEMBER-LOGIN
+title: Member can log in and see their membership
+collection: sanity
+feature: membership
+steps:
+  - { action: login, as: member }
+  - { action: expectText, text: Membership }
+  - { action: expectText, text: Drop-in Pack }

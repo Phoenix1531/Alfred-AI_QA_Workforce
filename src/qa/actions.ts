@@ -1,0 +1,128 @@
+import type { Page } from "playwright";
+
+export type Project = {
+  name: string;
+  repo: string;
+  baseUrl: string;
+  reset?: string;
+  accounts: Record<string, { email: string; password: string }>;
+};
+
+export type Step = { action: string; [key: string]: any };
+
+export type Ctx = { page: Page; project: Project; vars: Record<string, any> };
+
+// An explicit expectation was not met: a defect candidate, unlike timeouts or env errors.
+export class AssertionFailure extends Error {
+  constructor(message: string, public expected: unknown, public actual: unknown) {
+    super(message);
+  }
+}
+
+type Booking = { name: string; time: string };
+
+// Pages fetch data client-side over tRPC, so "loaded" means the network is idle.
+async function open(page: Page, path: string) {
+  await page.goto(path, { waitUntil: "networkidle" });
+}
+
+async function credits(page: Page): Promise<number> {
+  await open(page, "/dashboard");
+  const dd = page.locator("dt", { hasText: /^Credits$/ }).locator("xpath=following-sibling::dd");
+  const text = (await dd.innerText()).trim();
+  const n = Number(text);
+  if (Number.isNaN(n)) throw new Error(`Credits are not a number: "${text}"`);
+  return n;
+}
+
+function dashboardRow(page: Page, b: Booking) {
+  return page.locator(".panel", { hasText: b.name }).filter({ hasText: b.time });
+}
+
+export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = {
+  async login({ page, project }, step) {
+    const account = project.accounts[step.as];
+    if (!account) throw new Error(`No test account for role "${step.as}"`);
+    await open(page, "/login");
+    await page.locator('input[type="email"]').fill(account.email);
+    await page.locator('input[type="password"]').fill(account.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.waitForURL("**/dashboard");
+  },
+
+  async goto({ page }, step) {
+    await open(page, step.path);
+  },
+
+  async expectText({ page }, step) {
+    const visible = await page
+      .getByText(step.text)
+      .first()
+      .waitFor({ timeout: 5000 })
+      .then(() => true, () => false);
+    if (!visible) throw new AssertionFailure(`Text "${step.text}" is not visible`, step.text, null);
+  },
+
+  async readCredits(ctx, step) {
+    ctx.vars[step.save] = await credits(ctx.page);
+  },
+
+  // Arrange step: books the latest open 1-credit class through the API, as the logged-in user.
+  // Latest = always outside the free-cancellation window; fixed cost keeps credit maths simple.
+  // shortcut: API instead of /schedule UI, because /schedule refetches forever on flexfit@31be276
+  // (query key uses new Date() each render); switch to clicking "Book" once that page loads.
+  async bookClass(ctx, step) {
+    const { page } = ctx;
+    const input = encodeURIComponent(JSON.stringify({ json: { from: new Date().toISOString() } }));
+    const list = await page.request.get(`/api/trpc/classes.list?input=${input}`);
+    if (!list.ok()) throw new Error(`classes.list failed: ${list.status()}`);
+    const classes: any[] = (await list.json()).result.data.json;
+    const candidates = classes.filter((c) => c.creditCost === 1 && !c.full).reverse();
+    let lastError = "no candidates";
+    for (const c of candidates) {
+      const res = await page.request.post("/api/trpc/bookings.book", { data: { json: { classId: c.id } } });
+      if (res.ok()) {
+        // Same formatter as FlexFit's formatDateTime, run in the browser so locale and timezone match the UI.
+        const time = await page.evaluate(
+          (iso) =>
+            new Date(iso).toLocaleString("en-IN", {
+              weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
+            }),
+          c.startsAt,
+        );
+        ctx.vars[step.save] = { name: c.name, time };
+        return;
+      }
+      lastError = `${res.status()} ${(await res.text()).slice(0, 200)}`;
+    }
+    throw new Error(`No open 1-credit class accepted the booking (last: ${lastError})`);
+  },
+
+  async cancelBooking({ page, vars }, step) {
+    const b: Booking = vars[step.booking];
+    await open(page, "/dashboard");
+    const row = dashboardRow(page, b);
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes("bookings.cancel")),
+      row.getByRole("button", { name: "Cancel" }).click(),
+    ]);
+    if (!res.ok()) throw new AssertionFailure("Cancel request was rejected", 200, res.status());
+  },
+
+  async expectBookingStatus({ page, vars }, step) {
+    await open(page, "/dashboard");
+    const row = dashboardRow(page, vars[step.booking]);
+    const status = (await row.locator("span").first().innerText()).trim().toLowerCase();
+    if (status !== step.status) {
+      throw new AssertionFailure(`Booking status should be "${step.status}"`, step.status, status);
+    }
+  },
+
+  async expectCredits({ page, vars }, step) {
+    const expected = vars[step.equals] + (step.plus ?? 0);
+    const actual = await credits(page);
+    if (actual !== expected) {
+      throw new AssertionFailure(`Credits should be ${expected}`, expected, actual);
+    }
+  },
+};

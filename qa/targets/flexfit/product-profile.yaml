@@ -1,0 +1,44 @@
+# Hand-written product map (MVP stand-in for the knowledge graph). Verified against flexfit-studio@31be276.
+features:
+  class-booking:
+    routes: [/schedule, /dashboard]
+    roles: [member]
+    components:
+      - src/server/services/booking-service.ts#bookClass
+      - src/server/routers/bookings.ts#book
+      - src/app/schedule/page.tsx
+    rules: [booking-deducts-credits, no-duplicate-booking, no-booking-cancelled-class, full-class-waitlists]
+    scenarios: [SAN-SCHEDULE-LOADS, REG-BOOK-DEDUCTS-CREDIT, REG-CANCEL-RESTORES-CREDIT]
+  booking-cancellation:
+    routes: [/dashboard]
+    roles: [member, trainer, admin]
+    components:
+      - src/server/routers/bookings.ts#cancel
+      - src/app/dashboard/page.tsx
+    rules: [free-cancellation-refund, cancel-promotes-waitlist, owner-or-staff-cancels]
+    scenarios: [REG-CANCEL-RESTORES-CREDIT]
+  membership:
+    routes: [/dashboard, /plans]
+    roles: [member]
+    components:
+      - src/server/services/booking-service.ts#activeMembershipFor
+      - src/server/routers/members.ts
+    rules: [booking-deducts-credits, free-cancellation-refund]
+    scenarios: [SAN-MEMBER-LOGIN, REG-BOOK-DEDUCTS-CREDIT, REG-CANCEL-RESTORES-CREDIT]
+  waitlist:
+    routes: [/waitlist, /schedule]
+    roles: [member]
+    components:
+      - src/server/routers/bookings.ts#cancel
+      - src/server/routers/bookings.ts#waitlisted
+    rules: [full-class-waitlists, cancel-promotes-waitlist]
+    scenarios: []
+
+rules:
+  booking-deducts-credits: Booking a class deducts its credit cost from a non-unlimited membership (999 = unlimited).
+  no-duplicate-booking: A member cannot hold two booked/waitlisted entries for the same class.
+  no-booking-cancelled-class: Cancelled or already-started classes cannot be booked.
+  full-class-waitlists: Booking a full class creates a waitlisted entry that uses no credits.
+  free-cancellation-refund: Cancelling a booking 12+ hours before start restores the credits it used (FREE_CANCELLATION_HOURS).
+  cancel-promotes-waitlist: Cancelling a confirmed booking promotes the longest-waiting waitlisted member and charges their credits.
+  owner-or-staff-cancels: Only the booking owner, a trainer, or an admin can cancel a booking.

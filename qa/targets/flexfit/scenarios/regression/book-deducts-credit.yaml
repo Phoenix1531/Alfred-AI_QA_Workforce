@@ -1,0 +1,11 @@
+id: REG-BOOK-DEDUCTS-CREDIT
+title: Booking a 1-credit class deducts one credit
+collection: regression
+feature: class-booking
+rules: [booking-deducts-credits]
+steps:
+  - { action: login, as: member }
+  - { action: readCredits, save: before }
+  - { action: bookClass, save: cls }
+  - { action: expectBookingStatus, booking: cls, status: booked }
+  - { action: expectCredits, equals: before, plus: -1 }

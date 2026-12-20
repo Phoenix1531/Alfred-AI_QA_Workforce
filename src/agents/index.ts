@@ -1,0 +1,65 @@
+// Alfred's LLM agents. Each returns one JSON object; the next tool step parses and validates it.
+import { chatCompletionsModel } from "@future-agi/omega-core";
+
+// Same OpenAI-compatible endpoint as Tirion and the `weaveos` provider in ~/.omega/models.json.
+export const MODEL_ID = "weaveos";
+
+export function model() {
+  const apiKey = process.env.ALFRED_API_KEY;
+  if (!apiKey) throw new Error("ALFRED_API_KEY is not set (put it in .env)");
+  return chatCompletionsModel({
+    id: MODEL_ID,
+    baseUrl: process.env.ALFRED_BASE_URL ?? "https://router.weaveos.com/v1",
+    apiKey,
+    model: process.env.ALFRED_MODEL ?? "claude-opus-4-8",
+  });
+}
+
+const JSON_ONLY = "Reply with one JSON object only: no prose, no markdown fences.";
+
+export const changeAnalyst = {
+  id: "change-analyst",
+  name: "Change Analyst",
+  model: MODEL_ID,
+  instructions: `You are Alfred's Change Analyst, a senior QA engineer.
+You receive a ticket, a git diff of a pull request, a product profile (features, rules, scenario ids) and the scenario index.
+Work out what changed and which product behaviour it can affect. Use only the given sources; never invent requirements.
+Flag a risk when the diff contradicts the ticket's acceptance criteria or a product rule.
+${JSON_ONLY}
+Shape:
+{
+  "summary": string,                       // one or two sentences, what the PR does
+  "changeType": "new_feature" | "bug_fix" | "enhancement" | "deletion" | "refactoring",
+  "affectedFeatures": string[],            // feature keys from the profile
+  "affectedRules": string[],               // rule keys from the profile
+  "changedComponents": string[],           // file#symbol touched by the diff
+  "risks": [{ "rule": string, "evidence": string }],   // diff lines or AC that suggest a rule may break
+  "uncertainties": string[]                // missing or ambiguous requirements
+}`,
+};
+
+export const qaPlanner = {
+  id: "qa-planner",
+  name: "QA Planner",
+  model: MODEL_ID,
+  instructions: `You are Alfred's QA Planner.
+You receive a ChangeContext and the scenario index (id, title, collection, feature, rules).
+Select the existing scenarios that verify the change and protect the affected rules. Do not select everything:
+pick scenarios whose feature or rules intersect the change, plus sanity scenarios that cover the touched routes.
+Only use ids from the index. If an acceptance criterion has no scenario, list it under "gaps".
+${JSON_ONLY}
+Shape:
+{
+  "selected": [{ "id": string, "group": "acceptance" | "regression" | "sanity", "reason": string }],
+  "gaps": [{ "criterion": string, "proposedScenario": string }]
+}`,
+};
+
+/** Parses an agent answer that should be a JSON object, tolerating stray code fences or prose around it. */
+export function parseJsonAnswer(content: unknown): any {
+  const text = typeof content === "string" ? content : JSON.stringify(content);
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error(`Agent did not return JSON: ${text.slice(0, 200)}`);
+  return JSON.parse(text.slice(start, end + 1));
+}

@@ -1,0 +1,7 @@
+name: FlexFit Studio
+repo: ../../../../flexfit-studio   # relative to this folder
+baseUrl: http://localhost:3100
+reset: pnpm db:seed               # run in repo before each scenario; keeps the dev server's DB handle valid
+accounts:                         # FlexFit's public seed accounts (src/db/seed.ts), test-only
+  member: { email: rahul.k@example.com, password: member123 }   # Drop-in Pack, 10 credits
+  admin: { email: admin@flexfit.test, password: admin123 }

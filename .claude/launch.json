@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "flexfit",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "../flexfit-studio", "dev", "--port", "3100"],
+      "port": 3100
+    }
+  ]
+}

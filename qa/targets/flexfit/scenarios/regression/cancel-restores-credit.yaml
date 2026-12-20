@@ -1,0 +1,13 @@
+id: REG-CANCEL-RESTORES-CREDIT
+title: Cancelling an eligible booking restores its credit
+collection: regression
+feature: booking-cancellation
+rules: [free-cancellation-refund]
+steps:
+  - { action: login, as: member }
+  - { action: readCredits, save: before }
+  - { action: bookClass, save: cls }
+  - { action: expectCredits, equals: before, plus: -1 }
+  - { action: cancelBooking, booking: cls }
+  - { action: expectBookingStatus, booking: cls, status: cancelled }
+  - { action: expectCredits, equals: before }

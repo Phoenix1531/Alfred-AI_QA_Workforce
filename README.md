@@ -325,7 +325,7 @@ For the initial implementation, use SQLite with a relational schema and explicit
 
 FlexFit Studio is the initial target application used to demonstrate Alfred. The target repository is:
 
-- Repository: `Peeyush1010/flexfit-studio`
+- Repository: `Phoenix1531/flexfit-studio`
 - Stack described by the project: Next.js, React, TypeScript, tRPC, Drizzle ORM, SQLite, and Vitest.
 - Roles documented in the application include member, trainer, and admin. Any additional staff workflow must be verified against the actual authorization implementation.
 
