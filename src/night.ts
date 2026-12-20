@@ -1,4 +1,4 @@
-// Usage: pnpm alfred:night [target] — the night shift: tests every Jira ticket in "Ready for QA" against its PR.
+// Usage: pnpm alfred:night [target] — Alfred's nightly QA run: tests every Jira ticket in "Ready for QA" against its PR.
 // Each ticket runs as its own Omega workflow (checkpointed); the night summary goes to runs/night-<ts>/night.json.
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ mkdirSync(nightDir, { recursive: true });
 const started = new Date().toISOString();
 
 const keys = await jira.readyForQa();
-console.log(`🌙 Alfred night shift ${nightId}: ${keys.length} ticket(s) in Ready for QA`);
+console.log(`🌙 Alfred nightly QA run ${nightId}: ${keys.length} ticket(s) in Ready for QA`);
 execSync("git fetch --quiet origin", { cwd: project.repo });
 
 const laps = [];
@@ -32,7 +32,7 @@ for (const key of keys) {
   console.log(`\n🏎️  ${key} ${ticket.summary}\n    PR: ${pr?.url ?? "none"}`);
 
   if (!pr) {
-    await jira.comment(key, "Alfred QA night run: BLOCKED — no linked pull request found. Link the PR on the ticket (or put the ticket key in the PR title/branch).");
+    await jira.comment(key, "Alfred nightly QA run: BLOCKED — no linked pull request found. Link the PR on the ticket (or put the ticket key in the PR title/branch).");
     laps.push({ ticket: key, summary: ticket.summary, url: ticket.url, outcome: "no-pr", bugs: [], comparison: [], ms: Date.now() - t0 });
     continue;
   }

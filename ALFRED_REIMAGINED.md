@@ -1,4 +1,4 @@
-# Alfred Reimagined: the night-shift QA team
+# Alfred Reimagined: the nightly QA team
 
 > **Priority plan, from 2026-12-20.** It replaces `MVP_PLAN.md`, which is kept only as a log of Days 1–2.
 
@@ -12,7 +12,7 @@ it writes reproducible bugs into **Jira (via MCP)**. It moves each ticket forwar
 In the morning the team opens an **F1-style race report** of the night.
 
 ```
- 23:00  Omega cron fires "night shift"
+ 23:00  Omega cron starts the Alfred nightly QA run
    │
    ├─ 1. Jira MCP ─────────► tickets in "Ready for QA" (+ description, AC, comments)
    ├─ 2. GitHub (gh) ──────► linked PR for each ticket (branch, diff, base)
@@ -62,7 +62,7 @@ Safety rules (from the original README, still apply): never test production; ide
 
 One self-contained HTML page with a dark, carbon-fibre-and-neon look that's fun to read:
 
-- **Race header**: "Night Shift GP: 21 Dec", track = FlexFit, start/finish time, total laps (tickets).
+- **Race header**: "Alfred GP: 21 Dec", track = FlexFit, start/finish time, total laps (tickets).
 - **Podium / results board**: each ticket is a driver/car. Position = outcome
   (🏁 Done, 🟡 needs review, 🔴 DNF = bugs found, ⚫ DNS = no PR / blocked).
 - **Lap timing table**: per ticket: scenarios run, pass/fail per lap, time taken, sector colours (purple/green/yellow like F1 timing).
@@ -77,12 +77,13 @@ Goal: 4–5 realistic tickets in Jira, each with its own PR, so one night shows 
 
 | Ticket | PR does | Expected night result |
 |---|---|---|
-| FLEX-1 Cancel booking from dashboard | removes credit refund (planted bug) | 🔴 bug created, back to In Progress |
-| FLEX-2 Schedule page stuck on "Loading" | fixes the real infinite-refetch bug | 🏁 Done |
-| FLEX-3 Search / filter classes on schedule | new feature, works | 🏁 Done + new scenario added by Tirion |
-| FLEX-4 Waitlist promotion | promotes but forgets to charge credits (planted bug) | 🔴 bug created |
-| FLEX-5 Membership page polish | no PR linked | ⚫ blocked, flagged in report |
+| KAN-4 Cancel booking from dashboard | PR #1 removes the credit refund (planted bug) | 🔴 bug KAN-5, back to In Progress |
+| KAN-6 Schedule stuck on "Loading" | PR #2 fixes the real infinite-refetch bug | 🏁 Done |
+| KAN-7 Search the schedule | PR #3 (on top of #2) adds search, works | 🏁 Done (Tirion adds a search scenario, Dec 23) |
+| KAN-8 Make booking faster | PR #4 drops the duplicate-booking check (planted bug) | 🔴 bug created |
+| KAN-9 Membership card polish | no PR | ⚫ blocked, flagged in report |
 
+The waitlist bug was swapped for the duplicate-booking one: it is testable with one action and reads clearly on stage.
 Plus a light UI polish on FlexFit (hero, class cards, credits badge) so screenshots look good on stage.
 
 ## Schedule (demo on Dec 24)
@@ -101,6 +102,11 @@ Plus a light UI polish on FlexFit (hero, class cards, credits badge) so screensh
 `gh` finds the PR → per-ticket Omega workflow (intake → analyst → planner → base-vs-PR Playwright → `jira_report`)
 → bug with repro steps + screenshot, linked to the ticket (deduped by label), result comment, ticket → Done / In Progress.
 First real night: KAN-4 (PR #1) → regression → bug KAN-5, KAN-4 back to In Progress, ~2.5 min per ticket.
+
+**Dec 22: done.** 4 FlexFit PRs + 5 KAN tickets seeded (`pnpm seed:demo`). Knowledge graph adds features → flows →
+rules → scenarios (`product-profile.yaml`). New scenario REG-NO-DUPLICATE-BOOKING. Investigator: every PR failure is
+rerun once (not reproduced → `flaky`), then an Investigator agent classifies it and writes title/severity/impact/cause;
+only confirmed defects become Jira bugs. Light FlexFit UI polish moved to Dec 24 if time allows.
 Demo tickets live in `qa/targets/flexfit/demo-tickets.yaml`; `pnpm seed:demo` creates tickets + PRs and moves them to Ready for QA.
 
 ## Cuts (and what we say in the pitch)

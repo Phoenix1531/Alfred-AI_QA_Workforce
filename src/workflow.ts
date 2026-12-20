@@ -1,5 +1,6 @@
 // Alfred's QA job for one ticket as an Omega workflow:
-// intake → Change Analyst → plan context → QA Planner → execute (base vs head) → Jira report (bugs + transition).
+// intake → Change Analyst → plan context → QA Planner → execute (base vs head, rerun failures)
+// → Investigator → Jira report (bugs + transition).
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ import {
   toolStep,
   workflowEdge,
 } from "@future-agi/omega-core";
-import { changeAnalyst, model, parseJsonAnswer, qaPlanner } from "./agents/index.js";
+import { changeAnalyst, investigator, model, parseJsonAnswer, qaPlanner } from "./agents/index.js";
 import * as jira from "./integrations/jira.js";
 import { stepText, type Project } from "./qa/actions.js";
 import { startPreview } from "./qa/env.js";
@@ -41,7 +42,7 @@ const save = (job: Job, file: string, data: unknown) =>
 
 const anyObject = { type: "object", additionalProperties: true };
 
-export type Verdict = "ok" | "regression" | "pre-existing" | "blocked" | "needs-review";
+export type Verdict = "ok" | "regression" | "pre-existing" | "flaky" | "blocked" | "needs-review";
 
 export function verdict(base: ScenarioResult["status"] | undefined, head: ScenarioResult["status"]): Verdict {
   if (head === "PASS") return "ok";
@@ -111,7 +112,15 @@ export function buildWorkflow(job: Job) {
         const env = await startPreview(job.project, job[side], PORTS[side]);
         shas[side] = env.sha;
         try {
-          for (const s of selected) results[side].push(await runScenario(env.project, s, join(job.runDir, side)));
+          for (const s of selected) {
+            let r = await runScenario(env.project, s, join(job.runDir, side));
+            // Investigator's first move: a PR failure must reproduce on a clean rerun before it can become a bug.
+            if (side === "head" && r.status === "FAIL") {
+              const rerun = await runScenario(env.project, s, join(job.runDir, "head-rerun"));
+              r = { ...r, reproduced: rerun.status === "FAIL" } as any;
+            }
+            results[side].push(r);
+          }
         } finally {
           env.stop();
         }
@@ -125,14 +134,22 @@ export function buildWorkflow(job: Job) {
           title: s.title,
           base: base.status,
           head: head.status,
-          verdict: verdict(base.status, head.status),
+          verdict: (head as any).reproduced === false ? "flaky" : verdict(base.status, head.status),
           failure: head.failure,
           screenshot: head.failure && head.steps[head.failure.step - 1]?.screenshot,
           steps: s.steps.map(stepText),
         };
       });
       save(job, "results.json", { shas, comparison, results });
-      return JSON.parse(JSON.stringify({ shas, comparison })); // drop undefined fields: tool output must be JSON
+      // What the Investigator needs: the ticket, the change, and only the scenarios that did not pass.
+      const changeContext = JSON.parse(readFileSync(join(job.runDir, "change-context.json"), "utf8"));
+      return JSON.parse(
+        JSON.stringify({
+          ticket: job.ticket,
+          change: changeContext.summary,
+          notPassing: comparison.filter((c) => c.verdict !== "ok"),
+        }),
+      ); // drop undefined fields: tool output must be JSON
     },
   });
 
@@ -140,41 +157,49 @@ export function buildWorkflow(job: Job) {
     name: "jira_report",
     description: "Files confirmed bugs in Jira, comments the results on the ticket and moves it to Done or back to In Progress.",
     inputSchema: anyObject,
-    execute: async (executed: any) => {
-      const { shas, comparison } = executed.content;
+    execute: async (answer: any) => {
+      const { shas, comparison } = JSON.parse(readFileSync(join(job.runDir, "results.json"), "utf8"));
+      const investigation = parseJsonAnswer(answer.content);
+      save(job, "investigation.json", investigation);
+      const finding = (id: string) => investigation.findings?.find((f: any) => f.id === id);
+      const isDefect = (c: any) => ["regression", "product-defect"].includes(finding(c.id)?.classification ?? "regression");
       const bugs: { key: string; created: boolean; scenario: string; verdict: string }[] = [];
-      if (!job.jira) return { outcome: "no-ticket", bugs, comparison };
+      if (!job.jira) return { outcome: "no-ticket", bugs, comparison, investigation };
 
-      for (const c of comparison.filter((c: any) => c.verdict === "regression" || c.verdict === "pre-existing")) {
+      for (const c of comparison.filter((c: any) => (c.verdict === "regression" || c.verdict === "pre-existing") && isDefect(c))) {
         const regression = c.verdict === "regression";
+        const f = finding(c.id) ?? {};
         const bug = await jira.createBug({
-          summary: `${c.title} — ${regression ? `broken by PR #${job.pr?.number}` : "fails on main too"}`,
+          summary: `${f.title ?? c.title} — ${regression ? `broken by PR #${job.pr?.number}` : "fails on main too"}`,
           relatesTo: job.jira.key,
           // Regressions are per ticket; a pre-existing bug is filed once, whichever ticket finds it.
           dedupeLabel: regression ? `alfred-${job.jira.key}-${c.id}` : `alfred-preexisting-${c.id}`,
           description: [
             `Found by Alfred while testing ${job.jira.key}${job.pr ? ` (${job.pr.url})` : ""}.`,
+            ...(f.impact ? [`Impact (${f.severity ?? "major"}): ${f.impact}`] : []),
+            ...(f.suspectedCause ? [`Suspected cause: ${f.suspectedCause}`] : []),
             `Verdict: ${regression ? "REGRESSION: passes on main, fails on the PR" : "PRE-EXISTING: fails on main and on the PR"}.`,
             `Tested commits: main ${shas.base.slice(0, 7)}, PR ${shas.head.slice(0, 7)}. Scenario: ${c.id}.`,
             "",
             "Steps to reproduce:",
             ...c.steps.map((t: string, i: number) => `${i + 1}. ${t}`),
             "",
-            `Fails at step ${c.failure.step}: ${c.failure.message}`,
+            `Fails at step ${c.failure.step}: ${c.failure.message} (reproduced on a clean rerun)`,
             `Expected: ${JSON.stringify(c.failure.expected)}`,
             `Actual: ${JSON.stringify(c.failure.actual)}`,
           ].join("\n"),
         });
         if (bug.created && c.screenshot) await jira.attach(bug.key, c.screenshot);
-        bugs.push({ ...bug, scenario: c.id, verdict: c.verdict });
+        bugs.push({ ...bug, scenario: c.id, verdict: c.verdict, title: f.title ?? c.title, severity: f.severity ?? "major" } as any);
       }
 
-      const failed = comparison.some((c: any) => c.verdict === "regression");
-      const unsure = comparison.some((c: any) => c.verdict === "blocked" || c.verdict === "needs-review");
+      const failed = comparison.some((c: any) => c.verdict === "regression" && isDefect(c));
+      const unsure = comparison.some((c: any) => ["blocked", "needs-review", "flaky"].includes(c.verdict) || (c.verdict === "regression" && !isDefect(c)));
       const outcome = failed ? "failed" : unsure ? "needs-review" : "passed";
-      const icon = { ok: "✅", regression: "❌", "pre-existing": "⚠️", blocked: "⛔", "needs-review": "❓" } as Record<string, string>;
+      const icon = { ok: "✅", regression: "❌", "pre-existing": "⚠️", flaky: "〰️", blocked: "⛔", "needs-review": "❓" } as Record<string, string>;
       await jira.comment(job.jira.key, [
-        `Alfred QA night run: ${outcome.toUpperCase()}${job.pr ? ` — ${job.pr.url}` : ""}`,
+        `Alfred nightly QA run: ${outcome.toUpperCase()}${job.pr ? ` — ${job.pr.url}` : ""}`,
+        ...(investigation.summary ? [investigation.summary] : []),
         `main ${shas.base.slice(0, 7)} vs PR ${shas.head.slice(0, 7)}`,
         ...comparison.map((c: any) => `${icon[c.verdict]} ${c.id}: ${c.verdict}${c.failure ? ` (${c.failure.message})` : ""}`),
         ...(bugs.length ? ["", "Bugs: " + bugs.map((b) => `${b.key} (${b.verdict})`).join(", ")] : []),
@@ -183,7 +208,7 @@ export function buildWorkflow(job: Job) {
       if (outcome === "failed") await jira.transition(job.jira.key, "In Progress");
       // needs-review: stays in Ready for QA for a human.
 
-      const report = { ticket: job.jira.key, outcome, bugs, comparison: comparison.map(({ steps, ...c }: any) => c) };
+      const report = { ticket: job.jira.key, outcome, bugs, investigation, comparison: comparison.map(({ steps, ...c }: any) => c) };
       save(job, "jira-report.json", report);
       return report;
     },
@@ -199,6 +224,7 @@ export function buildWorkflow(job: Job) {
       toolStep("plan_context", planContext),
       agentStep("qa_planner", qaPlanner),
       toolStep("execute", execute, { config: { timeout: 900_000 } }),
+      agentStep("investigator", investigator),
       toolStep("jira_report", jiraReport),
       outputStep("final"),
     ],
@@ -208,7 +234,8 @@ export function buildWorkflow(job: Job) {
       workflowEdge("change_analyst", "plan_context"),
       workflowEdge("plan_context", "qa_planner"),
       workflowEdge("qa_planner", "execute"),
-      workflowEdge("execute", "jira_report"),
+      workflowEdge("execute", "investigator"),
+      workflowEdge("investigator", "jira_report"),
       workflowEdge("jira_report", "final"),
     ],
   });

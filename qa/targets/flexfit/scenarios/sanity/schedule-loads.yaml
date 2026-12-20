@@ -1,7 +1,7 @@
 id: SAN-SCHEDULE-LOADS
 title: Class schedule loads for a member
 collection: sanity
-feature: class-booking
+feature: class-schedule
 steps:
   - { action: login, as: member }
   - { action: goto, path: /schedule }

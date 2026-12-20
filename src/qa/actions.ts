@@ -20,7 +20,7 @@ export class AssertionFailure extends Error {
   }
 }
 
-type Booking = { name: string; time: string };
+type Booking = { id: number; name: string; time: string };
 
 // Pages fetch data client-side over tRPC, so "loaded" means the network is idle. A page that never goes
 // idle (e.g. a refetch loop) still counts as opened: its assertions then fail as a defect, not a timeout.
@@ -93,7 +93,7 @@ export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = 
             }),
           c.startsAt,
         );
-        ctx.vars[step.save] = { name: c.name, time };
+        ctx.vars[step.save] = { id: c.id, name: c.name, time };
         return;
       }
       lastError = `${res.status()} ${(await res.text()).slice(0, 200)}`;
@@ -110,6 +110,12 @@ export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = 
       row.getByRole("button", { name: "Cancel" }).click(),
     ]);
     if (!res.ok()) throw new AssertionFailure("Cancel request was rejected", 200, res.status());
+  },
+
+  async expectBookingRejected({ page, vars }, step) {
+    const b: Booking = vars[step.booking];
+    const res = await page.request.post("/api/trpc/bookings.book", { data: { json: { classId: b.id } } });
+    if (res.ok()) throw new AssertionFailure(`Booking "${b.name}" a second time should be rejected`, "rejected", `accepted (${res.status()})`);
   },
 
   async expectBookingStatus({ page, vars }, step) {
@@ -140,6 +146,7 @@ export function stepText(s: Step): string {
     readCredits: `Note the membership credits on /dashboard (call it "${s.save}")`,
     bookClass: "Book an open 1-credit class that starts more than 12 hours from now",
     cancelBooking: "Cancel that booking from /dashboard",
+    expectBookingRejected: "Book the same class again: it should be rejected",
     expectBookingStatus: `Check the booking's status is "${s.status}"`,
     expectCredits: `Check the credits equal "${s.equals}"${plus}`,
   };

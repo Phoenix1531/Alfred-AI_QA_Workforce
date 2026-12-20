@@ -19,7 +19,7 @@ for (const t of tickets) {
   let prUrl = "";
   if (t.branch) {
     const open = JSON.parse(gh("pr", "list", "--repo", repo, "--head", t.branch, "--state", "open", "--json", "url"));
-    prUrl = open[0]?.url ?? gh("pr", "create", "--repo", repo, "--base", "main", "--head", t.branch,
+    prUrl = open[0]?.url ?? gh("pr", "create", "--repo", repo, "--base", t.base ?? "main", "--head", t.branch,
       "--title", `${key}: ${t.pr_title}`, "--body", `Jira: ${browseUrl(key)}`);
     await addRemoteLink(key, prUrl, `PR: ${t.pr_title}`);
   }

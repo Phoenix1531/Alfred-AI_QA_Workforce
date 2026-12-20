@@ -1,0 +1,11 @@
+id: REG-NO-DUPLICATE-BOOKING
+title: A member cannot book the same class twice
+collection: regression
+feature: class-booking
+rules: [no-duplicate-booking]
+steps:
+  - { action: login, as: member }
+  - { action: readCredits, save: before }
+  - { action: bookClass, save: cls }
+  - { action: expectBookingRejected, booking: cls }
+  - { action: expectCredits, equals: before, plus: -1 }

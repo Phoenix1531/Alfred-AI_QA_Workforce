@@ -13,3 +13,51 @@
     2. The booking status becomes cancelled.
     3. If cancelled 12+ hours before the class starts, the credits used are restored to the membership.
     4. Cancelling a confirmed booking promotes the longest-waiting waitlisted member.
+
+- slug: fix-schedule-loading
+  type: Task
+  summary: Schedule page is stuck on "Loading schedule..."
+  branch: pr/fix-schedule-loading
+  pr_title: Fix schedule page stuck on loading
+  description: |
+    Members report the class schedule never finishes loading, so they cannot browse or book classes.
+
+    Acceptance criteria:
+    1. /schedule shows the list of upcoming classes within a few seconds.
+    2. The page does not keep re-requesting the class list while idle.
+
+- slug: class-search
+  type: Story
+  summary: Search the class schedule by class, trainer or room
+  branch: pr/class-search
+  base: pr/fix-schedule-loading   # builds on the schedule fix
+  pr_title: Add search to the class schedule
+  description: |
+    As a member, I want to search the schedule so I can quickly find the classes I care about.
+
+    Acceptance criteria:
+    1. The schedule has a search box.
+    2. Typing filters classes by class name, trainer name or room (case-insensitive).
+    3. The count shows "N of M upcoming classes" while a search is active.
+    4. A search with no matches says so.
+
+- slug: fast-booking
+  type: Task
+  summary: Make class booking faster
+  branch: pr/fast-booking
+  pr_title: Speed up booking by dropping a redundant lookup
+  description: |
+    Booking a class feels slow at peak times. Remove unnecessary database work from the booking path.
+
+    Acceptance criteria:
+    1. Booking behaviour is unchanged: all existing booking rules still apply.
+    2. A member still cannot book the same class twice.
+
+- slug: membership-polish
+  type: Story
+  summary: Polish the membership card on the dashboard
+  description: |
+    Show the plan, validity and credits on the dashboard in a clearer card layout.
+
+    Acceptance criteria:
+    1. Plan name, status, valid-until date and credits are visible at a glance.
