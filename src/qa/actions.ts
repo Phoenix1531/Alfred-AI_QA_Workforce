@@ -134,6 +134,34 @@ export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = 
       throw new AssertionFailure(`Credits should be ${expected}`, expected, actual);
     }
   },
+
+  // Schedule search (on /schedule). Assertions compare against what the page shows, never hard-coded data.
+  async searchSchedule({ page }, step) {
+    await page.getByLabel("Search classes").fill(step.query);
+  },
+
+  async readScheduleTotal({ page, vars }, step) {
+    const line = await page.getByText(/upcoming classes/).first().innerText();
+    const total = Number(line.match(/(\d+) upcoming classes/)?.[1]);
+    if (Number.isNaN(total)) throw new Error(`No class count in "${line}"`);
+    vars[step.save] = total;
+  },
+
+  async expectScheduleMatches({ page }, step) {
+    const cards = await page.locator(".panel", { has: page.locator("h2") }).allInnerTexts();
+    const q = String(step.query).trim().toLowerCase();
+    const misses = cards.filter((c) => !c.toLowerCase().includes(q));
+    if (!cards.length || misses.length) {
+      throw new AssertionFailure(`Every listed class should match "${step.query}"`, "all match, at least one", `${cards.length} listed, ${misses.length} not matching`);
+    }
+  },
+
+  async expectScheduleCount({ page, vars }, step) {
+    const rows = await page.locator(".panel", { has: page.locator("h2") }).count();
+    const expected = `${rows} of ${vars[step.total]} upcoming classes`;
+    const actual = (await page.getByText(/upcoming classes/).first().innerText()).trim();
+    if (actual !== expected) throw new AssertionFailure(`Count should read "${expected}"`, expected, actual);
+  },
 };
 
 /** One human-readable line per step, used as reproduction steps in bug reports. */
@@ -149,6 +177,10 @@ export function stepText(s: Step): string {
     expectBookingRejected: "Book the same class again: it should be rejected",
     expectBookingStatus: `Check the booking's status is "${s.status}"`,
     expectCredits: `Check the credits equal "${s.equals}"${plus}`,
+    searchSchedule: `Type "${s.query}" into the schedule's search box`,
+    readScheduleTotal: `Note the number of upcoming classes (call it "${s.save}")`,
+    expectScheduleMatches: `Check every listed class matches "${s.query}" by name, trainer or room`,
+    expectScheduleCount: `Check the count reads "<listed> of ${s.total} upcoming classes"`,
   };
   return text[s.action] ?? `${s.action} ${JSON.stringify(s)}`;
 }

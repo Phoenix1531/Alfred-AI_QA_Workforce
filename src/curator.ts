@@ -28,37 +28,39 @@ export function suiteTasks(laps: any[], nightDir: string): SuiteTask[] {
 
 const PREVIEW_PORT = 3204;
 
-function tirionPrompt(task: SuiteTask, gaps: any[], diff: string, qaCmd: string) {
-  return `You are adding regression tests to Alfred, an AI QA system. Work only inside this repository. Be quick and focused.
+function tirionPrompt(task: SuiteTask, gaps: any[], diff: string, qaCmd: string, actionList: string) {
+  return `Add regression test scenarios to this repository (Alfred, an AI QA system). This is a small, focused job:
+write YAML files only, verify them, done. Do not explore beyond the files named here and do not write scripts.
 
 Ticket ${task.ticket}: ${task.summary}
-Its PR passed QA, but these acceptance criteria have no test scenario yet:
+These acceptance criteria have no scenario yet:
 ${gaps.map((g, i) => `${i + 1}. ${g.criterion}`).join("\n")}
 
 PR diff (the feature under test):
-${diff.slice(0, 12_000)}
+${diff.slice(0, 8_000)}
 
-What you need to know (do not re-derive it):
-- Scenarios are YAML in qa/targets/flexfit/scenarios/; read qa/targets/flexfit/scenarios/regression/book-deducts-credit.yaml
-  and qa/targets/flexfit/scenarios/sanity/schedule-loads.yaml for the format. Actions live in src/qa/actions.ts (read it once).
-- The app is reseeded before each scenario. Seeded upcoming classes are named Sunrise Yoga, HIIT Circuit, Spin 45,
-  Strength Basics, Power Vinyasa, Boxing Fundamentals, Mobility & Recovery, Advanced Spin; trainers are Arjun Mehta,
-  Sana Kapoor, Dmitri Volkov; rooms are Studio A, Studio B, Spin Room, Weights Floor. Exact counts vary by day.
-- Do not hard-code which or how many classes appear. Assert properties against what the page shows instead, e.g.
-  "after searching Q, every listed class has Q in its name, trainer or room (case-insensitive), at least one class is listed,
-  and the count line reads '<rows> of <total> upcoming classes' where total is the count before searching".
-- Do not write to the database; use the UI (the search box is labelled "Search classes").
+Scenario format (see qa/targets/flexfit/scenarios/sanity/schedule-loads.yaml):
+id: SCH-SOMETHING
+title: One sentence
+collection: regression
+feature: class-schedule
+rules: [schedule-lists-upcoming]
+steps:
+  - { action: login, as: member }
+  - { action: goto, path: /schedule }
+  - ...
+
+Actions you may use (the only ones that exist; do not add or change code):
+${actionList}
+
+Assertions compare against what the page shows; class names, trainers and rooms in the seed data include
+"Sunrise Yoga", "Arjun Mehta", "Studio B", "Spin Room". A query that matches nothing: "zzzz".
 
 Do this:
-1. Add at most ${MAX_SCENARIOS} new scenario files under qa/targets/flexfit/scenarios/regression/ (collection: regression,
-   feature: class-schedule) covering the criteria above; prefer one scenario per criterion.
-2. Add any missing actions to src/qa/actions.ts in the existing style (throw AssertionFailure for a failed expectation)
-   and add each one's line to stepText().
-3. List the new scenario ids in qa/targets/flexfit/product-profile.yaml under feature class-schedule and flow browse-schedule.
-4. Do not modify or delete existing scenarios, and do not weaken any existing assertion.
-5. Verify: run \`pnpm typecheck\`, then \`${qaCmd} <your new ids>\` (the PR is already running; a run takes seconds).
-   Every new scenario must PASS. If your test is wrong, fix it; if the feature is broken, stop and say so.
-6. Do not commit. Reply with one JSON object: {"scenarios": ["ID", ...], "actionsAdded": ["name", ...], "notes": "..."}`;
+1. Write at most ${MAX_SCENARIOS} files in qa/targets/flexfit/scenarios/regression/ covering the criteria (one per criterion).
+2. Add the new ids to the scenarios list of feature class-schedule in qa/targets/flexfit/product-profile.yaml.
+3. Run \`${qaCmd} <your new ids>\` (the PR is already running; it takes seconds). All must PASS; fix your YAML if not.
+4. Do not commit. Reply with one JSON object: {"scenarios": ["ID", ...], "notes": "..."}`;
 }
 
 export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: Project, publish = true) {
@@ -81,7 +83,9 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
       const gaps = JSON.parse(readFileSync(join(task.runDir, "plan.json"), "utf8")).gaps;
       const diff = JSON.parse(readFileSync(join(task.runDir, "intake.json"), "utf8")).diff;
       const promptFile = join(task.runDir, "tirion-task.md");
-      writeFileSync(promptFile, tirionPrompt(task, gaps, diff, qaCmd()));
+      const { actions, stepText } = await import("./qa/actions.js");
+      const actionList = Object.keys(actions).map((a) => `- ${a}: ${stepText({ action: a, as: "member", path: "/schedule", text: "<text>", query: "<query>", save: "<name>", total: "<name>", status: "<status>", equals: "<name>" })}`).join("\n");
+      writeFileSync(promptFile, tirionPrompt(task, gaps, diff, qaCmd(), actionList));
       const answerFile = join(task.runDir, "tirion-answer.txt");
       try {
         execFileSync("tirion", ["-C", dir, "--mode", "build", "--access", "workspace", "--allow-network=localhost,127.0.0.1", "--reasoning-effort", "medium",
@@ -104,7 +108,8 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
     inputSchema: anyObject,
     execute: (prev: any): any => {
       const changes = sh("git status --porcelain").split("\n").filter(Boolean);
-      const touchedExisting = changes.filter((l) => /^ ?[MD]/.test(l) && l.includes("/scenarios/"));
+      // Tirion may only add scenarios and list them in the product profile; nothing else may change.
+      const touchedExisting = changes.filter((l) => /^ ?[MD]/.test(l) && !l.endsWith("product-profile.yaml"));
       const added = changes
         .filter((l) => l.startsWith("??"))
         .flatMap((l) => (l.endsWith("/") ? sh(`git ls-files --others --exclude-standard ${l.slice(3)}`).split("\n") : [l.slice(3)]))
@@ -115,7 +120,7 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
         return { status: "rejected", reason, scenarios: ids, tirion: prev.content?.answer };
       };
 
-      if (touchedExisting.length) return reject(`changed existing scenarios: ${touchedExisting.join(", ")}`);
+      if (touchedExisting.length) return reject(`changed files it may not touch: ${touchedExisting.join(", ")}`);
       if (!ids.length) return reject("no new scenarios were added");
       try {
         sh("pnpm -s typecheck");
@@ -131,7 +136,7 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
         preview?.stop();
       }
 
-      sh("git add -A qa src");
+      sh("git add -A qa");
       execFileSync("git", ["commit", "-q", "-m", `Add regression scenarios for ${task.ticket}\n\nWritten by Tirion, validated by Alfred on ${task.headRef}: ${ids.join(", ")}`], { cwd: dir });
       if (!publish) return { status: "validated", scenarios: ids, branch, tirion: prev.content?.answer };
       sh(`git push -q -u origin ${branch}`);
