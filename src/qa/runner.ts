@@ -30,6 +30,9 @@ export type ScenarioResult = {
 export function loadTarget(dir: string) {
   const project: Project = parse(readFileSync(join(dir, "project.yaml"), "utf8"));
   project.repo = resolve(dir, project.repo);
+  // Point at an already-running preview (used by the suite curator so Tirion's checks take seconds, not minutes).
+  if (process.env.ALFRED_TARGET_URL) project.baseUrl = process.env.ALFRED_TARGET_URL;
+  if (process.env.ALFRED_TARGET_REPO) project.repo = process.env.ALFRED_TARGET_REPO;
   const host = new URL(project.baseUrl).hostname;
   // Safety: Alfred only tests local or explicitly preview/staging hosts.
   if (!["localhost", "127.0.0.1"].includes(host) && !/(^|\.)(staging|preview)\./.test(host)) {
