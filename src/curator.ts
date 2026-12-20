@@ -10,7 +10,7 @@ import { startPreview, type PreviewEnv } from "./qa/env.js";
 export type SuiteTask = { ticket: string; summary: string; headRef: string; runDir: string };
 
 const anyObject = { type: "object", additionalProperties: true };
-const MAX_SCENARIOS = 3;
+const MAX_SCENARIOS = 2;
 
 /** Passed tickets whose planner listed acceptance criteria without a scenario. */
 export function suiteTasks(laps: any[], nightDir: string): SuiteTask[] {
@@ -84,7 +84,9 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
       writeFileSync(promptFile, tirionPrompt(task, gaps, diff, qaCmd()));
       const answerFile = join(task.runDir, "tirion-answer.txt");
       try {
-        execFileSync("tirion", ["-C", dir, "--mode", "build", "--access", "workspace", "--allow-network=localhost,127.0.0.1", "--prompt", `@${promptFile}`, "-o", answerFile], {
+        execFileSync("tirion", ["-C", dir, "--mode", "build", "--access", "workspace", "--allow-network=localhost,127.0.0.1", "--reasoning-effort", "medium",
+          // Inline, not @file: an attached file outside the worktree makes Tirion treat that folder as the project.
+          "--prompt", readFileSync(promptFile, "utf8"), "-o", answerFile], {
           stdio: ["ignore", "ignore", "pipe"],
           timeout: 1_200_000,
         });
