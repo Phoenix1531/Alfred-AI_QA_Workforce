@@ -1,10 +1,23 @@
-// Alfred's QA job as an Omega workflow: intake → Change Analyst → plan context → QA Planner → execute (base vs head).
+// Alfred's QA job for one ticket as an Omega workflow:
+// intake → Change Analyst → plan context → QA Planner → execute (base vs head) → Jira report (bugs + transition).
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { agentStep, defineWorkflow, inputStep, outputStep, tool, toolStep, workflowEdge } from "@future-agi/omega-core";
-import { changeAnalyst, parseJsonAnswer, qaPlanner } from "./agents/index.js";
-import type { Project } from "./qa/actions.js";
+import {
+  agentStep,
+  createOmega,
+  createWorkflowCheckpointer,
+  defineWorkflow,
+  FileWorkflowRunStore,
+  inputStep,
+  outputStep,
+  tool,
+  toolStep,
+  workflowEdge,
+} from "@future-agi/omega-core";
+import { changeAnalyst, model, parseJsonAnswer, qaPlanner } from "./agents/index.js";
+import * as jira from "./integrations/jira.js";
+import { stepText, type Project } from "./qa/actions.js";
 import { startPreview } from "./qa/env.js";
 import { runScenario, type Scenario, type ScenarioResult } from "./qa/runner.js";
 
@@ -15,7 +28,9 @@ export type Job = {
   scenarios: Scenario[];
   base: string;
   head: string;
-  ticket: string;
+  ticket: string; // ticket text: summary, description, acceptance criteria
+  jira?: { key: string; url: string }; // set for Jira-driven jobs: enables bug filing and transitions
+  pr?: { number: number; url: string };
 };
 
 const MAX_DIFF_CHARS = 20_000;
@@ -50,7 +65,7 @@ export function buildWorkflow(job: Job) {
         base: { ref: job.base, sha: git(`rev-parse ${job.base}`) },
         head: { ref: job.head, sha: git(`rev-parse ${job.head}`) },
         commits: git(`log --format=%s ${job.base}..${job.head}`).split("\n").filter(Boolean),
-        ticket: readFileSync(job.ticket, "utf8"),
+        ticket: job.ticket,
         diff: diff.length > MAX_DIFF_CHARS ? `${diff.slice(0, MAX_DIFF_CHARS)}\n…(diff truncated)` : diff,
         productProfile: readFileSync(join(job.targetDir, "product-profile.yaml"), "utf8"),
         scenarioIndex: index,
@@ -112,10 +127,65 @@ export function buildWorkflow(job: Job) {
           head: head.status,
           verdict: verdict(base.status, head.status),
           failure: head.failure,
+          screenshot: head.failure && head.steps[head.failure.step - 1]?.screenshot,
+          steps: s.steps.map(stepText),
         };
       });
       save(job, "results.json", { shas, comparison, results });
       return JSON.parse(JSON.stringify({ shas, comparison })); // drop undefined fields: tool output must be JSON
+    },
+  });
+
+  const jiraReport = tool({
+    name: "jira_report",
+    description: "Files confirmed bugs in Jira, comments the results on the ticket and moves it to Done or back to In Progress.",
+    inputSchema: anyObject,
+    execute: async (executed: any) => {
+      const { shas, comparison } = executed.content;
+      const bugs: { key: string; created: boolean; scenario: string; verdict: string }[] = [];
+      if (!job.jira) return { outcome: "no-ticket", bugs, comparison };
+
+      for (const c of comparison.filter((c: any) => c.verdict === "regression" || c.verdict === "pre-existing")) {
+        const regression = c.verdict === "regression";
+        const bug = await jira.createBug({
+          summary: `${c.title} — ${regression ? `broken by PR #${job.pr?.number}` : "fails on main too"}`,
+          relatesTo: job.jira.key,
+          // Regressions are per ticket; a pre-existing bug is filed once, whichever ticket finds it.
+          dedupeLabel: regression ? `alfred-${job.jira.key}-${c.id}` : `alfred-preexisting-${c.id}`,
+          description: [
+            `Found by Alfred while testing ${job.jira.key}${job.pr ? ` (${job.pr.url})` : ""}.`,
+            `Verdict: ${regression ? "REGRESSION: passes on main, fails on the PR" : "PRE-EXISTING: fails on main and on the PR"}.`,
+            `Tested commits: main ${shas.base.slice(0, 7)}, PR ${shas.head.slice(0, 7)}. Scenario: ${c.id}.`,
+            "",
+            "Steps to reproduce:",
+            ...c.steps.map((t: string, i: number) => `${i + 1}. ${t}`),
+            "",
+            `Fails at step ${c.failure.step}: ${c.failure.message}`,
+            `Expected: ${JSON.stringify(c.failure.expected)}`,
+            `Actual: ${JSON.stringify(c.failure.actual)}`,
+          ].join("\n"),
+        });
+        if (bug.created && c.screenshot) await jira.attach(bug.key, c.screenshot);
+        bugs.push({ ...bug, scenario: c.id, verdict: c.verdict });
+      }
+
+      const failed = comparison.some((c: any) => c.verdict === "regression");
+      const unsure = comparison.some((c: any) => c.verdict === "blocked" || c.verdict === "needs-review");
+      const outcome = failed ? "failed" : unsure ? "needs-review" : "passed";
+      const icon = { ok: "✅", regression: "❌", "pre-existing": "⚠️", blocked: "⛔", "needs-review": "❓" } as Record<string, string>;
+      await jira.comment(job.jira.key, [
+        `Alfred QA night run: ${outcome.toUpperCase()}${job.pr ? ` — ${job.pr.url}` : ""}`,
+        `main ${shas.base.slice(0, 7)} vs PR ${shas.head.slice(0, 7)}`,
+        ...comparison.map((c: any) => `${icon[c.verdict]} ${c.id}: ${c.verdict}${c.failure ? ` (${c.failure.message})` : ""}`),
+        ...(bugs.length ? ["", "Bugs: " + bugs.map((b) => `${b.key} (${b.verdict})`).join(", ")] : []),
+      ].join("\n"));
+      if (outcome === "passed") await jira.transition(job.jira.key, "Done");
+      if (outcome === "failed") await jira.transition(job.jira.key, "In Progress");
+      // needs-review: stays in Ready for QA for a human.
+
+      const report = { ticket: job.jira.key, outcome, bugs, comparison: comparison.map(({ steps, ...c }: any) => c) };
+      save(job, "jira-report.json", report);
+      return report;
     },
   });
 
@@ -129,6 +199,7 @@ export function buildWorkflow(job: Job) {
       toolStep("plan_context", planContext),
       agentStep("qa_planner", qaPlanner),
       toolStep("execute", execute, { config: { timeout: 900_000 } }),
+      toolStep("jira_report", jiraReport),
       outputStep("final"),
     ],
     edges: [
@@ -137,7 +208,17 @@ export function buildWorkflow(job: Job) {
       workflowEdge("change_analyst", "plan_context"),
       workflowEdge("plan_context", "qa_planner"),
       workflowEdge("qa_planner", "execute"),
-      workflowEdge("execute", "final"),
+      workflowEdge("execute", "jira_report"),
+      workflowEdge("jira_report", "final"),
     ],
   });
+}
+
+/** Runs one QA job through Omega, checkpointed in .omega/workflow-runs.json; returns the Omega run. */
+export async function runJob(job: Job, threadId: string) {
+  const app = createOmega({ providers: [model()] } as any);
+  return app.runWorkflow(buildWorkflow(job), { base: job.base, head: job.head, ticket: job.jira?.key ?? "local" } as any, {
+    threadId,
+    checkpointer: createWorkflowCheckpointer({ store: new FileWorkflowRunStore(".omega/workflow-runs.json") }),
+  } as any);
 }

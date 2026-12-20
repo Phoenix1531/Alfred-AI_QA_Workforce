@@ -95,12 +95,35 @@ Plus a light UI polish on FlexFit (hero, class cards, credits badge) so screensh
 | **Dec 23** | **Tirion suite updates** + **F1 race report** + Omega cron (`omega serve` + `omega deploy cron create`, fallback: system cron calling `pnpm alfred night`) | morning report opens with real data |
 | **Dec 24** | Rehearse 3× from clean state, record backup video, pitch slides | demo-ready |
 
+## Progress
+
+**Dec 21 core: done.** `pnpm alfred:night` → Jira REST (MCP blocked, see below) finds Ready-for-QA tickets →
+`gh` finds the PR → per-ticket Omega workflow (intake → analyst → planner → base-vs-PR Playwright → `jira_report`)
+→ bug with repro steps + screenshot, linked to the ticket (deduped by label), result comment, ticket → Done / In Progress.
+First real night: KAN-4 (PR #1) → regression → bug KAN-5, KAN-4 back to In Progress, ~2.5 min per ticket.
+Demo tickets live in `qa/targets/flexfit/demo-tickets.yaml`; `pnpm seed:demo` creates tickets + PRs and moves them to Ready for QA.
+
 ## Cuts (and what we say in the pitch)
 
 - **SonarQube**: only if Dec 23 finishes early.
 - **Exploratory AI browsing**: scenarios stay in YAML; the planner can only combine known actions (safer, repeatable).
 - **Versioned knowledge graph, flaky-test history, webhooks**: roadmap slide.
 - **Parallel tickets**: run one after another (each run is ~3 min; 5 tickets ≈ 15–20 min, fine for a night).
+
+## Jira connection
+
+Atlassian's official Remote MCP server (`https://mcp.atlassian.com/v2/mcp`), Basic auth with a personal API token
+(`src/integrations/jira.ts`). Settings in `.env`: `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_PROJECT_KEY`.
+The org admin must enable API-token auth in the Rovo MCP server settings. Check with `pnpm jira:check`.
+
+**Jira access is REST for now** (`src/integrations/jira.ts`, scoped token via api.atlassian.com):
+the MCP server lists tools but refuses every Jira call for this site. `src/integrations/jira-mcp.ts` is ready to swap back.
+
+Checked 2026-12-20: project **KAN** ("Flexfit") on flexfit67; statuses To Do → In Progress → Ready for QA → Done;
+issue types Epic/Task/Story/Subtask (**no Bug type yet**). The MCP server needs a **scoped** API token
+(a classic token signs in but every Jira tool is refused: "Cloud id … isn't explicitly granted").
+MCP tools used: `searchJiraIssuesUsingJql`, `getJiraIssue`, `createJiraIssue`, `transitionJiraIssue`,
+`addOrEditJiraIssueComment` (all take `cloudId` = site hostname).
 
 ## What I need from you
 

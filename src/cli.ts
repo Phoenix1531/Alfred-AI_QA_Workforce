@@ -1,11 +1,10 @@
 // Usage: pnpm alfred <target> --head <ref> [--base main] --ticket <file>
-import { existsSync, mkdirSync } from "node:fs";
+// Dev entry point: one local QA job, no Jira writes. The nightly entry point is src/night.ts.
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { createOmega, createWorkflowCheckpointer, FileWorkflowRunStore } from "@future-agi/omega-core";
-import { model } from "./agents/index.js";
 import { loadTarget } from "./qa/runner.js";
-import { buildWorkflow } from "./workflow.js";
+import { runJob } from "./workflow.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -22,26 +21,14 @@ const runId = new Date().toISOString().replace(/[:.]/g, "-");
 const runDir = resolve("runs", runId);
 mkdirSync(runDir, { recursive: true });
 
-const workflow = buildWorkflow({
-  runDir,
-  targetDir,
-  project,
-  scenarios,
-  base: values.base!,
-  head: values.head,
-  ticket: resolve(targetDir, values.ticket),
-});
-
-const app = createOmega({ providers: [model()] } as any);
 console.log(`Alfred QA job ${runId}: ${values.base} → ${values.head} (takes a few minutes)`);
-const out = await app.runWorkflow(workflow, { target, base: values.base, head: values.head } as any, {
-  threadId: runId,
-  checkpointer: createWorkflowCheckpointer({ store: new FileWorkflowRunStore(".omega/workflow-runs.json") }),
-} as any);
+const out = await runJob(
+  { runDir, targetDir, project, scenarios, base: values.base!, head: values.head, ticket: readFileSync(resolve(targetDir, values.ticket), "utf8") },
+  runId,
+);
 
 console.log(`\nOmega run ${out.id}: ${out.status}`);
-const final: any = (out.output as any)?.content;
-for (const c of final?.comparison ?? []) {
+for (const c of (out.output as any)?.content?.comparison ?? []) {
   console.log(`${c.verdict.padEnd(12)} base=${c.base.padEnd(7)} head=${c.head.padEnd(7)} ${c.id}${c.failure ? ` — ${c.failure.message}` : ""}`);
 }
 console.log(`Run folder: ${runDir}`);

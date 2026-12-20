@@ -1,0 +1,28 @@
+// Usage: pnpm seed:demo — creates the demo Jira tickets + GitHub PRs from qa/targets/flexfit/demo-tickets.yaml.
+// Safe to rerun: tickets are found by their alfred-demo-<slug> label, PRs by branch.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { parse } from "yaml";
+import { addRemoteLink, browseUrl, createIssue, getTicket, project, search, transition } from "../src/integrations/jira.js";
+
+if (existsSync(".env")) process.loadEnvFile(".env");
+const repo = parse(readFileSync("qa/targets/flexfit/project.yaml", "utf8")).github as string;
+const tickets: any[] = parse(readFileSync("qa/targets/flexfit/demo-tickets.yaml", "utf8"));
+const gh = (...args: string[]) => execFileSync("gh", args, { encoding: "utf8" }).trim();
+
+for (const t of tickets) {
+  const label = `alfred-demo-${t.slug}`;
+  const key =
+    (await search(`project = ${project()} AND labels = "${label}"`, 1))[0] ??
+    (await createIssue({ type: t.type, summary: t.summary, description: t.description, labels: [label] }));
+
+  let prUrl = "";
+  if (t.branch) {
+    const open = JSON.parse(gh("pr", "list", "--repo", repo, "--head", t.branch, "--state", "open", "--json", "url"));
+    prUrl = open[0]?.url ?? gh("pr", "create", "--repo", repo, "--base", "main", "--head", t.branch,
+      "--title", `${key}: ${t.pr_title}`, "--body", `Jira: ${browseUrl(key)}`);
+    await addRemoteLink(key, prUrl, `PR: ${t.pr_title}`);
+  }
+  if ((await getTicket(key)).status !== "Ready for QA") await transition(key, "Ready for QA");
+  console.log(`${key}  ${t.summary}  ${prUrl || "(no PR)"}`);
+}

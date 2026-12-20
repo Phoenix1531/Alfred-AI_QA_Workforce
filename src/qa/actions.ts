@@ -3,6 +3,7 @@ import type { Page } from "playwright";
 export type Project = {
   name: string;
   repo: string;
+  github?: string;
   baseUrl: string;
   reset?: string;
   accounts: Record<string, { email: string; password: string }>;
@@ -21,9 +22,11 @@ export class AssertionFailure extends Error {
 
 type Booking = { name: string; time: string };
 
-// Pages fetch data client-side over tRPC, so "loaded" means the network is idle.
+// Pages fetch data client-side over tRPC, so "loaded" means the network is idle. A page that never goes
+// idle (e.g. a refetch loop) still counts as opened: its assertions then fail as a defect, not a timeout.
 async function open(page: Page, path: string) {
-  await page.goto(path, { waitUntil: "networkidle" });
+  await page.goto(path, { waitUntil: "load" });
+  await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});
 }
 
 async function credits(page: Page): Promise<number> {
@@ -126,3 +129,19 @@ export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = 
     }
   },
 };
+
+/** One human-readable line per step, used as reproduction steps in bug reports. */
+export function stepText(s: Step): string {
+  const plus = s.plus ? ` ${s.plus > 0 ? "+" : "−"} ${Math.abs(s.plus)}` : "";
+  const text: Record<string, string> = {
+    login: `Log in as the ${s.as} test account`,
+    goto: `Open ${s.path}`,
+    expectText: `Check that "${s.text}" is visible`,
+    readCredits: `Note the membership credits on /dashboard (call it "${s.save}")`,
+    bookClass: "Book an open 1-credit class that starts more than 12 hours from now",
+    cancelBooking: "Cancel that booking from /dashboard",
+    expectBookingStatus: `Check the booking's status is "${s.status}"`,
+    expectCredits: `Check the credits equal "${s.equals}"${plus}`,
+  };
+  return text[s.action] ?? `${s.action} ${JSON.stringify(s)}`;
+}
