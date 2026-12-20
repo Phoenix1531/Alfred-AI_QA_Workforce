@@ -29,27 +29,35 @@ export function suiteTasks(laps: any[], nightDir: string): SuiteTask[] {
 const PREVIEW_PORT = 3204;
 
 function tirionPrompt(task: SuiteTask, gaps: any[], diff: string, qaCmd: string) {
-  return `You are adding regression tests to Alfred, an AI QA system. Work only inside this repository.
+  return `You are adding regression tests to Alfred, an AI QA system. Work only inside this repository. Be quick and focused.
 
 Ticket ${task.ticket}: ${task.summary}
 Its PR passed QA, but these acceptance criteria have no test scenario yet:
-${gaps.map((g, i) => `${i + 1}. ${g.criterion}\n   Proposed: ${g.proposedScenario}`).join("\n")}
+${gaps.map((g, i) => `${i + 1}. ${g.criterion}`).join("\n")}
 
 PR diff (the feature under test):
 ${diff.slice(0, 12_000)}
 
+What you need to know (do not re-derive it):
+- Scenarios are YAML in qa/targets/flexfit/scenarios/; read qa/targets/flexfit/scenarios/regression/book-deducts-credit.yaml
+  and qa/targets/flexfit/scenarios/sanity/schedule-loads.yaml for the format. Actions live in src/qa/actions.ts (read it once).
+- The app is reseeded before each scenario. Seeded upcoming classes are named Sunrise Yoga, HIIT Circuit, Spin 45,
+  Strength Basics, Power Vinyasa, Boxing Fundamentals, Mobility & Recovery, Advanced Spin; trainers are Arjun Mehta,
+  Sana Kapoor, Dmitri Volkov; rooms are Studio A, Studio B, Spin Room, Weights Floor. Exact counts vary by day.
+- Do not hard-code which or how many classes appear. Assert properties against what the page shows instead, e.g.
+  "after searching Q, every listed class has Q in its name, trainer or room (case-insensitive), at least one class is listed,
+  and the count line reads '<rows> of <total> upcoming classes' where total is the count before searching".
+- Do not write to the database; use the UI (the search box is labelled "Search classes").
+
 Do this:
-1. Add at most ${MAX_SCENARIOS} new scenario YAML files under qa/targets/flexfit/scenarios/regression/ covering the criteria above.
-   Follow the format of the existing files there exactly (id, title, collection: regression, feature, rules, steps).
-   Use the ids proposed above when they fit. The test member account is "member".
-2. Steps may only use actions defined in src/qa/actions.ts. If an action you need is missing, add it there,
-   following the existing style (Playwright, throw AssertionFailure for a failed expectation), and add its line to stepText().
-   Prefer accessible locators (getByLabel, getByRole, getByText). Use the app's real UI: the search box is labelled "Search classes".
-3. List the new scenario ids in qa/targets/flexfit/product-profile.yaml under the matching feature and flow.
+1. Add at most ${MAX_SCENARIOS} new scenario files under qa/targets/flexfit/scenarios/regression/ (collection: regression,
+   feature: class-schedule) covering the criteria above; prefer one scenario per criterion.
+2. Add any missing actions to src/qa/actions.ts in the existing style (throw AssertionFailure for a failed expectation)
+   and add each one's line to stepText().
+3. List the new scenario ids in qa/targets/flexfit/product-profile.yaml under feature class-schedule and flow browse-schedule.
 4. Do not modify or delete existing scenarios, and do not weaken any existing assertion.
-5. Verify: run \`pnpm typecheck\`, then \`${qaCmd} <your new ids>\` (the PR is already running there; a run takes seconds).
-   Every new scenario must PASS. If one fails because of your test, fix the test (check your expectations against the
-   seeded data and the real UI first). If it fails because the feature is broken, stop and say so.
+5. Verify: run \`pnpm typecheck\`, then \`${qaCmd} <your new ids>\` (the PR is already running; a run takes seconds).
+   Every new scenario must PASS. If your test is wrong, fix it; if the feature is broken, stop and say so.
 6. Do not commit. Reply with one JSON object: {"scenarios": ["ID", ...], "actionsAdded": ["name", ...], "notes": "..."}`;
 }
 
@@ -76,7 +84,7 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
       writeFileSync(promptFile, tirionPrompt(task, gaps, diff, qaCmd()));
       const answerFile = join(task.runDir, "tirion-answer.txt");
       try {
-        execFileSync("tirion", ["-C", dir, "--mode", "build", "--access", "workspace", "--prompt", `@${promptFile}`, "-o", answerFile], {
+        execFileSync("tirion", ["-C", dir, "--mode", "build", "--access", "workspace", "--allow-network=localhost,127.0.0.1", "--prompt", `@${promptFile}`, "-o", answerFile], {
           stdio: ["ignore", "ignore", "pipe"],
           timeout: 1_200_000,
         });
