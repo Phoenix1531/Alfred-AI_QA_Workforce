@@ -12,8 +12,9 @@ export type SuiteTask = { ticket: string; summary: string; headRef: string; runD
 const anyObject = { type: "object", additionalProperties: true };
 const MAX_SCENARIOS = 2;
 
-/** Passed tickets whose planner listed acceptance criteria without a scenario. */
+/** The passed ticket whose planner listed the most acceptance criteria without a scenario (one Tirion job per night). */
 export function suiteTasks(laps: any[], nightDir: string): SuiteTask[] {
+  const gapCount = (t: SuiteTask) => JSON.parse(readFileSync(join(t.runDir, "plan.json"), "utf8")).gaps.length;
   return laps
     .filter((l) => l.outcome === "passed" && l.pr)
     .map((l) => ({ lap: l, plan: join(nightDir, l.ticket, "plan.json") }))
@@ -23,7 +24,9 @@ export function suiteTasks(laps: any[], nightDir: string): SuiteTask[] {
       summary: lap.summary,
       headRef: `origin/${JSON.parse(readFileSync(join(plan, "..", "intake.json"), "utf8")).head.ref.replace(/^origin\//, "")}`,
       runDir: resolve(plan, ".."), // absolute: Tirion resolves @file paths against its -C directory
-    }));
+    }))
+    .sort((a, b) => gapCount(b) - gapCount(a))
+    .slice(0, 1);
 }
 
 const PREVIEW_PORT = 3204;
@@ -93,11 +96,15 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
           // Inline, not @file: an attached file outside the worktree makes Tirion treat that folder as the project.
           "--prompt", readFileSync(promptFile, "utf8"), "-o", answerFile], {
           stdio: ["ignore", "ignore", "pipe"],
-          timeout: 1_200_000,
+          timeout: 2_100_000, // Tirion takes ~20 min for this job
         });
       } catch (e) {
-        preview?.stop();
-        throw e;
+        // A timeout after Tirion wrote files is not fatal: validation below is the real gate.
+        if (!sh("git status --porcelain qa")) {
+          preview?.stop();
+          throw e;
+        }
+        writeFileSync(answerFile, `Tirion stopped early (${(e as Error).message.split("\n")[0]}); validating what it wrote.`);
       }
       return { answer: readFileSync(answerFile, "utf8").slice(-2000) };
     },
@@ -157,7 +164,7 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
   return defineWorkflow({
     id: "alfred-suite-curator",
     name: "Alfred suite curator",
-    steps: [inputStep("input"), toolStep("tirion_write_scenarios", write, { config: { timeout: 1_300_000 } }), toolStep("validate_and_publish", validate, { config: { timeout: 600_000 } }), outputStep("final")],
+    steps: [inputStep("input"), toolStep("tirion_write_scenarios", write, { config: { timeout: 2_400_000 } }), toolStep("validate_and_publish", validate, { config: { timeout: 600_000 } }), outputStep("final")],
     edges: [workflowEdge("input", "tirion_write_scenarios"), workflowEdge("tirion_write_scenarios", "validate_and_publish"), workflowEdge("validate_and_publish", "final")],
   });
 }

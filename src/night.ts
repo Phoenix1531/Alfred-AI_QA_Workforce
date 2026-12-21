@@ -3,14 +3,18 @@
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { curateSuite, suiteTasks } from "./curator.js";
 import { findPr } from "./integrations/github.js";
 import * as jira from "./integrations/jira.js";
 import { loadTarget } from "./qa/runner.js";
+import { renderReport } from "./report.js";
 import { runJob } from "./workflow.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
-const target = process.argv[2] ?? "flexfit";
+const target = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "flexfit";
+// Tirion's suite changes open a PR on the Alfred repo only with --suite-pr; otherwise they stay a validated local branch.
+const suitePr = process.argv.includes("--suite-pr");
 const targetDir = join("qa/targets", target);
 const { project, scenarios } = loadTarget(targetDir);
 if (!project.github) throw new Error(`${targetDir}/project.yaml needs a github: owner/repo`);
@@ -63,6 +67,16 @@ for (const key of keys) {
   console.log(`    → ${lap.outcome}${lap.bugs?.length ? `, bugs: ${lap.bugs.map((b: any) => b.key).join(", ")}` : ""}`);
 }
 
-const night = { id: nightId, target, started, finished: new Date().toISOString(), laps };
+// Pit stop: Tirion adds scenarios for acceptance criteria that passed tickets left uncovered.
+const suite = [];
+for (const task of suiteTasks(laps, nightDir)) {
+  console.log(`\n🔧 Tirion: new scenarios for ${task.ticket}`);
+  const result = await curateSuite(task, nightId, project, suitePr);
+  console.log(`    → ${result.status}${result.scenarios?.length ? `: ${result.scenarios.join(", ")}` : ""}${result.reason ? ` (${result.reason})` : ""}`);
+  suite.push(result);
+}
+
+const night = { id: nightId, target, started, finished: new Date().toISOString(), laps, suite };
 writeFileSync(join(nightDir, "night.json"), JSON.stringify(night, null, 2));
-console.log(`\n🏁 Night summary: ${join(nightDir, "night.json")}`);
+writeFileSync(join(nightDir, "report.html"), renderReport(night, nightDir));
+console.log(`\n🏁 Race report: ${join(nightDir, "report.html")}`);

@@ -109,6 +109,16 @@ rerun once (not reproduced → `flaky`), then an Investigator agent classifies i
 only confirmed defects become Jira bugs. Light FlexFit UI polish moved to Dec 24 if time allows.
 Demo tickets live in `qa/targets/flexfit/demo-tickets.yaml`; `pnpm seed:demo` creates tickets + PRs and moves them to Ready for QA.
 
+**Dec 23: done (with notes).** `pnpm alfred:night` now ends with the Tirion suite curator and the F1 race report
+(`runs/night-*/report.html`, `pnpm alfred:report` to rebuild). Full run: 5 tickets + Tirion ≈ 40 min.
+- Tirion (Omega workflow `alfred-suite-curator`): one job per night, in its own worktree, against one shared PR preview;
+  writes scenario YAML only (search actions are Alfred's). Alfred re-validates: only `qa/` may change, every new scenario
+  must PASS on the PR. Best result: 2 KAN-7 search scenarios covering 6 of 7 AC, all PASS. Tirion needs ~20 min.
+- Tirion quirks worked around: headless runs block localhost unless `--allow-network=localhost`; `@file` prompts outside
+  the worktree make it treat that folder as the project; its `read_slice` tool fails on YAML ("PDF path"), so it reads with `cat`.
+- Suite PRs need Alfred's `main` on GitHub first (`--suite-pr`); until then the validated branch stays local.
+- Nightly trigger: `pnpm alfred:schedule [23:00] [--now]`. Omega cron needs Alfred packaged as an Omega Studio project (stretch).
+
 ## Cuts (and what we say in the pitch)
 
 - **SonarQube**: only if Dec 23 finishes early.

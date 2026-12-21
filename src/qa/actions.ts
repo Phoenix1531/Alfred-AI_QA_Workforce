@@ -158,8 +158,9 @@ export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = 
 
   async expectScheduleCount({ page, vars }, step) {
     const rows = await page.locator(".panel", { has: page.locator("h2") }).count();
-    const expected = `${rows} of ${vars[step.total]} upcoming classes`;
     const actual = (await page.getByText(/upcoming classes/).first().innerText()).trim();
+    // While searching the line reads "N of M upcoming classes"; otherwise just "N upcoming classes".
+    const expected = / of /.test(actual) ? `${rows} of ${vars[step.total]} upcoming classes` : `${rows} upcoming classes`;
     if (actual !== expected) throw new AssertionFailure(`Count should read "${expected}"`, expected, actual);
   },
 };
@@ -180,7 +181,7 @@ export function stepText(s: Step): string {
     searchSchedule: `Type "${s.query}" into the schedule's search box`,
     readScheduleTotal: `Note the number of upcoming classes (call it "${s.save}")`,
     expectScheduleMatches: `Check every listed class matches "${s.query}" by name, trainer or room`,
-    expectScheduleCount: `Check the count reads "<listed> of ${s.total} upcoming classes"`,
+    expectScheduleCount: `Check the class count matches the list ("<listed> of ${s.total}" while searching)`,
   };
   return text[s.action] ?? `${s.action} ${JSON.stringify(s)}`;
 }

@@ -7,6 +7,8 @@
     "qa": "tsx src/qa/run.ts",
     "alfred": "tsx src/cli.ts",
     "alfred:night": "tsx src/night.ts",
+    "alfred:report": "tsx src/report.ts",
+    "alfred:schedule": "tsx scripts/schedule.ts",
     "jira:check": "tsx src/integrations/jira-check.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "typecheck": "tsc --noEmit"

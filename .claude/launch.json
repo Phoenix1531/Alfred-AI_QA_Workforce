@@ -4,8 +4,28 @@
     {
       "name": "flexfit",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--dir", "../flexfit-studio", "dev", "--port", "3100"],
+      "runtimeArgs": [
+        "--dir",
+        "../flexfit-studio",
+        "dev",
+        "--port",
+        "3100"
+      ],
       "port": 3100
+    },
+    {
+      "name": "reports",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8090",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "runs"
+      ],
+      "port": 8090
     }
   ]
 }
