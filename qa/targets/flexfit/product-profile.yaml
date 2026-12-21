@@ -1,5 +1,5 @@
 # FlexFit product knowledge (MVP knowledge graph): features → flows → routes/components → rules → scenarios.
-# Verified against flexfit-studio main@31be276. Agents get this file as context; scenario ids must exist.
+# Verified against flexfit-studio main@335fe0c. Agents get this file as context; scenario ids must exist.
 
 features:
   class-schedule:

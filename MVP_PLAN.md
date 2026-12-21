@@ -94,7 +94,7 @@ runs/<id>/            # context.json, plan.json, results-base.json, results-head
 
 **Day 1 status (2026-12-20): done.**
 - FlexFit cloned at `../flexfit-studio`, runs on :3100 (`.claude/launch.json` → `flexfit`), reseeded before each scenario.
-- Bug branch `pr/cancel-credits` (commit `0c0baaa`, pushed to Phoenix1531/flexfit-studio) deletes the credit-refund block in `bookings.cancel`.
+- Bug branch `pr/cancel-credits` (commit `dfcb2a0`, pushed to Phoenix1531/flexfit-studio) deletes the credit-refund block in `bookings.cancel`.
 - `pnpm qa flexfit [ids...]` → `runs/<ts>/results.json` + per-step screenshots + `trace.zip`.
 - main: 3 PASS, `SAN-SCHEDULE-LOADS` FAIL. **Real pre-existing bug:** `/schedule` never renders, because `classes.list` input
   `from: new Date().toISOString()` changes every render (~7 req/s, endless loading). Good demo material.

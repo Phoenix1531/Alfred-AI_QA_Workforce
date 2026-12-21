@@ -72,7 +72,7 @@ export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = 
 
   // Arrange step: books the latest open 1-credit class through the API, as the logged-in user.
   // Latest = always outside the free-cancellation window; fixed cost keeps credit maths simple.
-  // shortcut: API instead of /schedule UI, because /schedule refetches forever on flexfit@31be276
+  // shortcut: API instead of /schedule UI, because /schedule refetches forever on flexfit@335fe0c
   // (query key uses new Date() each render); switch to clicking "Book" once that page loads.
   async bookClass(ctx, step) {
     const { page } = ctx;
