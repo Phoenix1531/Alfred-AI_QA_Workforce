@@ -31,7 +31,11 @@ export function loadTarget(dir: string) {
   const project: Project = parse(readFileSync(join(dir, "project.yaml"), "utf8"));
   project.repo = resolve(dir, project.repo);
   // Point at an already-running preview (used by the suite curator so Tirion's checks take seconds, not minutes).
-  if (process.env.ALFRED_TARGET_URL) project.baseUrl = process.env.ALFRED_TARGET_URL;
+  if (process.env.ALFRED_TARGET_URL) {
+    project.baseUrl = process.env.ALFRED_TARGET_URL;
+    // A hosted test env (staging, QA) resets its data over HTTP, not with a local shell command.
+    if (project.envs) project.reset = project.envs.reset;
+  }
   if (process.env.ALFRED_TARGET_REPO) project.repo = process.env.ALFRED_TARGET_REPO;
   for (const url of [project.baseUrl, project.envs?.base, project.envs?.head].filter(Boolean) as string[]) {
     const host = new URL(url).hostname;

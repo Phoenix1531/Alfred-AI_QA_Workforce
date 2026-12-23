@@ -155,10 +155,10 @@ function quality(m: Model) {
 
 function suite(m: Model) {
   if (!m.suite.length) return "";
-  return `<section id="suite"><h2>New regression tests <small>written by Tirion, kept only if they pass on QA</small></h2><table class="grid"><tbody>
+  return `<section id="suite"><h2>New regression tests <small>written by Tirion; coverage tests must pass on QA, bug reproductions must fail on QA and pass on staging</small></h2><table class="grid"><tbody>
     ${m.suite
       .map(
-        (s) => `<tr><td class="mono">${K(s.ticket)}</td><td>${s.scenarios?.length ? s.scenarios.map((id) => `<span class="mono">${esc(id)}</span>`).join("<br>") : `<span class="muted">None kept${s.reason ? `: ${esc(s.reason)}` : ""}</span>`}</td>
+        (s) => `<tr><td class="mono">${s.kind === "bug" && s.bug ? `${K(s.bug)}<div class="sub">bug reproduction</div>` : `${K(s.ticket)}<div class="sub">coverage</div>`}</td><td>${s.scenarios?.length ? s.scenarios.map((id) => `<span class="mono">${esc(id)}</span>`).join("<br>") : `<span class="muted">None kept${s.reason ? `: ${esc(s.reason)}` : ""}</span>`}</td>
         <td class="nowrap">${s.status === "published" ? `${dot("ok")}<a href="${esc(s.pr)}" target="_blank" rel="noopener">PR opened</a>` : s.status === "validated" ? `${dot("ok")}Validated` : `${dot("off")}Rejected`}</td></tr>`,
       )
       .join("")}</tbody></table></section>`;

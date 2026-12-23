@@ -59,7 +59,7 @@ export type Model = {
   finished: string;
   tickets: Ticket[];
   bugs: Bug[];
-  suite: { ticket: string; status: string; scenarios: string[]; branch?: string; pr?: string; reason?: string }[];
+  suite: { ticket: string; key?: string; kind?: "coverage" | "bug"; bug?: string; status: string; scenarios: string[]; branch?: string; pr?: string; reason?: string }[];
   history: { date: string; tested: number; done: number; bugs: number }[];
   resumes: string[]; // times the night was restarted after an interruption
 };

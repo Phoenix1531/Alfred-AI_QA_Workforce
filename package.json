@@ -12,7 +12,8 @@
     "jira:check": "tsx src/integrations/jira-check.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "typecheck": "tsc --noEmit",
-    "alfred:install-service": "tsx scripts/install-service.ts"
+    "alfred:install-service": "tsx scripts/install-service.ts",
+    "alfred:curate": "tsx scripts/curate.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.7.0",

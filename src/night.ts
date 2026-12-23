@@ -118,9 +118,9 @@ for (const key of keys.filter((k) => !done.has(k))) {
 }
 
 // Pit stop: Tirion adds scenarios for acceptance criteria that passed tickets left uncovered.
-const curated = new Set(suite.map((s) => s.ticket));
-for (const task of runSuite ? suiteTasks(laps, nightDir).filter((t) => !curated.has(t.ticket)) : []) {
-  console.log(`\n🔧 Tirion: new scenarios for ${task.ticket}`);
+const curated = new Set(suite.map((s) => s.key ?? s.ticket));
+for (const task of runSuite ? suiteTasks(laps, nightDir).filter((t) => !curated.has(t.key)) : []) {
+  console.log(`\n🔧 Tirion: ${task.kind === "bug" ? `reproduction for bug ${task.key}` : `coverage for ${task.ticket}`}`);
   const result = await curateSuite(task, nightId, project, suitePr);
   console.log(`    → ${result.status}${result.scenarios?.length ? `: ${result.scenarios.join(", ")}` : ""}${result.reason ? ` (${result.reason})` : ""}`);
   suite.push(result);
