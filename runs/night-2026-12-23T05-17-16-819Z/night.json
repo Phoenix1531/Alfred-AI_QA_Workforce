@@ -1,0 +1,238 @@
+{
+  "id": "night-2026-12-23T05-17-16-819Z",
+  "target": "flexfit",
+  "started": "2026-12-23T05:17:16.820Z",
+  "finished": "2026-12-23T05:26:59.126Z",
+  "laps": [
+    {
+      "ticket": "KAN-4",
+      "summary": "Members can cancel their own eligible class bookings",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-4",
+      "pr": {
+        "number": 1,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/1"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-16",
+          "created": true,
+          "scenario": "REG-CANCEL-RESTORES-CREDIT",
+          "verdict": "regression",
+          "title": "Cancelling an eligible booking no longer refunds the membership credit",
+          "severity": "critical"
+        }
+      ],
+      "investigation": {
+        "summary": "PR #1 (KAN-4) removes the credit-restoration logic from the booking cancel handler, so members who cancel an eligible booking lose their credit instead of getting it back.",
+        "findings": [
+          {
+            "id": "REG-CANCEL-RESTORES-CREDIT",
+            "classification": "regression",
+            "severity": "critical",
+            "title": "Cancelling an eligible booking no longer refunds the membership credit",
+            "impact": "Any member who cancels their own booking more than 12 hours before the class starts permanently loses the credit spent on the booking (observed balance 9 instead of the expected 10), directly violating acceptance criterion 3 of KAN-4.",
+            "suspectedCause": "The booking cancellation handler — the change summary states the membership credit-restoration block was deliberately removed from the cancel handler, which is exactly the code path that refunds credits for eligible cancellations."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=1",
+        "analysedSha": "dfcb2a0d04cd466a9ce1441bc06f51b9d55cf7e3",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        },
+        {
+          "id": "REG-CANCEL-RESTORES-CREDIT",
+          "title": "Cancelling an eligible booking restores its credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 7,
+            "message": "Credits should be 10",
+            "expected": 10,
+            "actual": 9
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T05-17-16-819Z/KAN-4/head/REG-CANCEL-RESTORES-CREDIT/07-expectCredits.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_b2d5f794-a081-401d-b653-e3efe67dd103",
+      "status": "succeeded",
+      "ms": 202343
+    },
+    {
+      "ticket": "KAN-6",
+      "summary": "Schedule page is stuck on \"Loading schedule...\"",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-6",
+      "pr": {
+        "number": 2,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/2"
+      },
+      "outcome": "passed",
+      "bugs": [],
+      "investigation": {
+        "summary": "PR #2 stabilises the schedule query key so /schedule loads and stops refetching; every scenario passed on both base and head, so no defects were found.",
+        "findings": []
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=2",
+        "analysedSha": "be79d92205b7e5873c14d83b34d619a365d8821b",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "SAN-SCHEDULE-LOADS",
+          "title": "Class schedule loads for a member",
+          "base": "FAIL",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_f2626296-7593-4ba8-aad4-6dd60bae4a30",
+      "status": "succeeded",
+      "ms": 71540
+    },
+    {
+      "ticket": "KAN-7",
+      "summary": "Search the class schedule by class, trainer or room",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-7",
+      "pr": {
+        "number": 3,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/3"
+      },
+      "outcome": "passed",
+      "bugs": [],
+      "investigation": {
+        "summary": "The KAN-7 schedule search change passed every scenario on the PR branch, so no defects were found.",
+        "findings": []
+      },
+      "sonar": {
+        "status": "NONE",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=3",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "SAN-SCHEDULE-LOADS",
+          "title": "Class schedule loads for a member",
+          "base": "FAIL",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_0818ac8c-42b8-4fc9-a8c7-59dac257b758",
+      "status": "succeeded",
+      "ms": 90769
+    },
+    {
+      "ticket": "KAN-8",
+      "summary": "Make class booking faster",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-8",
+      "pr": {
+        "number": 4,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/4"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-17",
+          "created": true,
+          "scenario": "REG-NO-DUPLICATE-BOOKING",
+          "verdict": "regression",
+          "title": "Member can book the same class twice after duplicate-booking check was removed",
+          "severity": "major"
+        }
+      ],
+      "investigation": {
+        "summary": "PR #4 removes the pre-flight duplicate-booking check in `bookClass` without adding a replacement guard, so a member can now book the same class twice.",
+        "findings": [
+          {
+            "id": "REG-NO-DUPLICATE-BOOKING",
+            "classification": "regression",
+            "severity": "major",
+            "title": "Member can book the same class twice after duplicate-booking check was removed",
+            "impact": "Any member can hold two booked/waitlisted entries for the same class, spending extra credits and bypassing the stated booking rule.",
+            "suspectedCause": "bookClass in the booking service — the pre-flight duplicate-booking lookup was deleted with no unique index, router-level check, or insert-time guard added in its place."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=4",
+        "analysedSha": "33c952e5d24f52c65a4ad3631744b9baedbdec46",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        },
+        {
+          "id": "REG-NO-DUPLICATE-BOOKING",
+          "title": "A member cannot book the same class twice",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Booking \"Strength Basics\" a second time should be rejected",
+            "expected": "rejected",
+            "actual": "accepted (200)"
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T05-17-16-819Z/KAN-8/head/REG-NO-DUPLICATE-BOOKING/04-expectBookingRejected.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        },
+        {
+          "id": "SAN-SCHEDULE-LOADS",
+          "title": "Class schedule loads for a member",
+          "base": "FAIL",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_58ea1200-61a2-4b2b-987a-5cb3afbaafcf",
+      "status": "succeeded",
+      "ms": 212294
+    },
+    {
+      "ticket": "KAN-9",
+      "summary": "Polish the membership card on the dashboard",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-9",
+      "outcome": "no-pr",
+      "bugs": [],
+      "comparison": [],
+      "ms": 3195
+    }
+  ],
+  "suite": []
+}

@@ -180,11 +180,23 @@ function knowledge(m: Model) {
   </section>`;
 }
 
+function selfReport(m: Model) {
+  const label: Record<string, string> = { interrupted: "Interrupted", error: "Run error", tirion: "Tirion", jira: "Jira", flaky: "Flaky test", blocked: "Blocked test", sonar: "No code check" };
+  return `<section id="alfred-issues"><h2>What went wrong with Alfred <small>its own problems tonight, not the product's</small></h2>${
+    m.selfIssues.length
+      ? `<table class="grid"><tbody>${m.selfIssues
+          .map((i) => `<tr><td class="nowrap mono muted">${i.at ? hhmm(i.at) : ""}</td><td class="nowrap">${dot(i.kind === "interrupted" ? "warn" : i.kind === "error" || i.kind === "jira" ? "bad" : "warn")}${label[i.kind] ?? esc(i.kind)}</td><td>${i.key ? `${K(i.key)} ` : ""}${esc(i.message)}</td></tr>`)
+          .join("")}</tbody></table>`
+      : `<p class="muted">Nothing went wrong with Alfred itself: every ticket got a verdict, every test ran to the end and every PR's code was checked.</p>`
+  }</section>`;
+}
+
 function details(m: Model) {
   const shas = m.bugs[0]?.shas;
   return `<section id="details"><h2>Run details</h2><dl class="kv">
     <dt>Run</dt><dd class="mono">${esc(m.id)}</dd>
-    <dt>Window</dt><dd>${hhmm(m.started)} – ${hhmm(m.finished)} (${duration(new Date(m.finished).getTime() - new Date(m.started).getTime())})</dd>
+    <dt>Window</dt><dd>${hhmm(m.started)} – ${hhmm(m.finished)} (${duration(new Date(m.finished).getTime() - new Date(m.started).getTime())})${m.dutyUntil ? ` · on duty for late tickets until ${hhmm(m.dutyUntil)}, checking Jira every 10 minutes` : ""}</dd>
+    <dt>Log</dt><dd class="mono">run.log (every step, timestamped)</dd>
     ${m.resumes.length ? `<dt>Resumed</dt><dd>${m.resumes.map(hhmm).join(", ")} — the run was interrupted and continued from its last checkpoint; finished work was not repeated</dd>` : ""}
     ${shas ? `<dt>Compared</dt><dd>staging <span class="mono">${shortSha(shas.base)}</span> (main) vs QA <span class="mono">${shortSha(shas.head)}</span></dd>` : ""}
     <dt>Omega runs</dt><dd>${m.tickets.filter((t) => t.omegaRun).map((t) => `${K(t.key)} <span class="mono muted">${esc(t.omegaRun)}</span>`).join("<br>") || "—"}</dd>
@@ -342,6 +354,7 @@ ${m.bugs.length ? `<section id="bugs"><h2>Bugs <small>${m.bugs.length} found in 
 ${quality(m)}
 ${suite(m)}
 ${knowledge(m)}
+${selfReport(m)}
 ${details(m)}
 <dialog class="lb" id="lb"><header><span id="lb-title"></span><button type="button" onclick="this.closest('dialog').close()">Close</button></header><div class="body"><img id="lb-img" alt=""></div></dialog>
 <script>

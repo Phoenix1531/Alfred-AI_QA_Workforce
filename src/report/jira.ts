@@ -83,7 +83,13 @@ export function nightReportAdf(m: Model) {
   );
   const added = m.suite.filter((s) => s.status === "validated" || s.status === "published").flatMap((s) => s.scenarios ?? []);
   if (added.length) content.push(h(3, "New regression tests"), p(text(added.join(", "))));
-  content.push(p(text("Full report with reproduction steps and screenshots: report-alfred.html (attached).", [{ type: "em" }])));
+  content.push(h(3, "What went wrong with Alfred"));
+  content.push(
+    m.selfIssues.length
+      ? bullets(m.selfIssues.map((i) => [...(i.key ? [text(`${i.key}: `)] : []), text(i.message)]))
+      : p(text("Nothing: every ticket got a verdict and every PR's code was checked.")),
+  );
+  content.push(p(text("Full report with reproduction steps and screenshots: report-alfred.html (attached). Every step is in run.log.", [{ type: "em" }])));
   return { type: "doc", version: 1, content };
 }
 

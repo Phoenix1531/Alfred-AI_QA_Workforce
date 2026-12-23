@@ -1,0 +1,10 @@
+{
+  "scheduleId": "alfred-nightly",
+  "taskId": "alfred-night",
+  "cadence": "daily",
+  "lastRunAt": "2026-12-22T17:30:00.000Z",
+  "epochPrefix": "alfred-night",
+  "metadata": {
+    "hours": 6.5
+  }
+}

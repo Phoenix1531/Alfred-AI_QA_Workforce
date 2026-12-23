@@ -6,7 +6,8 @@
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { createOmega, defineWorkflow, inputStep, outputStep, tool, toolStep, workflowEdge } from "@future-agi/omega-core";
+import { defineWorkflow, inputStep, outputStep, tool, toolStep, workflowEdge } from "@future-agi/omega-core";
+import { runDurable } from "./durable.js";
 import type { Project } from "./qa/actions.js";
 import { startPreview, type PreviewEnv } from "./qa/env.js";
 
@@ -233,7 +234,8 @@ export function buildCuratorWorkflow(task: SuiteTask, nightId: string, project: 
 }
 
 export async function curateSuite(task: SuiteTask, nightId: string, project: Project, publish = true) {
-  const out = await createOmega({} as any).runWorkflow(buildCuratorWorkflow(task, nightId, project, publish), { ticket: task.key } as any);
+  // Durable like the QA jobs: after a restart a finished Tirion job is not repeated; one cut mid-way resumes.
+  const out: any = await runDurable(buildCuratorWorkflow(task, nightId, project, publish), { ticket: task.key }, `${nightId}-suite-${task.key}`, `Tirion ${task.key}`);
   const output: any = out.output;
   return { ticket: task.ticket, key: task.key, omegaRun: out.id, ...(output?.content ?? { status: "error", kind: task.kind, reason: output?.error ?? out.status }) };
 }

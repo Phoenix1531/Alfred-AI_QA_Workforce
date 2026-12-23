@@ -117,7 +117,7 @@ Demo tickets live in `qa/targets/flexfit/demo-tickets.yaml`; `pnpm seed:demo` cr
 - Tirion quirks worked around: headless runs block localhost unless `--allow-network=localhost`; `@file` prompts outside
   the worktree make it treat that folder as the project; its `read_slice` tool fails on YAML ("PDF path"), so it reads with `cat`.
 - Suite PRs need Alfred's `main` on GitHub first (`--suite-pr`); until then the validated branch stays local.
-- Nightly trigger: `pnpm alfred:schedule [23:00] [--now]`. Omega cron needs Alfred packaged as an Omega Studio project (stretch).
+- Nightly trigger: Omega schedule tick (`pnpm alfred:nightly`) every 10 minutes via systemd; see README.
 
 ## Cuts (and what we say in the pitch)
 

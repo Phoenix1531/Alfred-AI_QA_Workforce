@@ -1,0 +1,59 @@
+{
+  "id": "night-2026-12-20T18-56-49-533Z",
+  "target": "flexfit",
+  "started": "2026-12-20T18:56:49.534Z",
+  "finished": "2026-12-20T18:59:20.739Z",
+  "laps": [
+    {
+      "ticket": "KAN-4",
+      "summary": "Members can cancel their own eligible class bookings",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-4",
+      "pr": {
+        "number": 1,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/1"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-5",
+          "created": false,
+          "scenario": "REG-CANCEL-RESTORES-CREDIT",
+          "verdict": "regression"
+        }
+      ],
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        },
+        {
+          "id": "REG-CANCEL-RESTORES-CREDIT",
+          "title": "Cancelling an eligible booking restores its credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 7,
+            "message": "Credits should be 10",
+            "expected": 10,
+            "actual": 9
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-20T18-56-49-533Z/KAN-4/head/REG-CANCEL-RESTORES-CREDIT/07-expectCredits.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_0c153ad3-9e1c-4abd-bd79-f8de47911593",
+      "status": "succeeded",
+      "ms": 149026
+    }
+  ]
+}

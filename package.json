@@ -8,12 +8,12 @@
     "alfred": "tsx src/cli.ts",
     "alfred:night": "tsx src/night.ts",
     "alfred:report": "tsx src/report.ts",
-    "alfred:schedule": "tsx scripts/schedule.ts",
     "jira:check": "tsx src/integrations/jira-check.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "typecheck": "tsc --noEmit",
     "alfred:install-service": "tsx scripts/install-service.ts",
-    "alfred:curate": "tsx scripts/curate.ts"
+    "alfred:curate": "tsx scripts/curate.ts",
+    "alfred:nightly": "tsx scripts/nightly.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.7.0",

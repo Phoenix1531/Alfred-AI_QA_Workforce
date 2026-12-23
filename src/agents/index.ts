@@ -74,13 +74,15 @@ verdict (regression = passes on main, fails on PR; pre-existing = fails on both;
 blocked = could not run), the failing step, expected vs actual, and the reproduction steps.
 For each one, decide what it is. Only call it a defect when the evidence supports it; a timeout or setup error is "environment",
 a flaky result is "needs-review", a wrong expectation is "test-defect". Never invent behaviour the evidence does not show.
+QA runs every ticket's change at once: if this PR's diff does not touch the code path behind the failure, call it
+"other-change" (another change on QA broke it), so it is not blamed on this ticket.
 ${JSON_ONLY}
 Shape:
 {
   "summary": string,   // one sentence for the team, e.g. "PR #4 lets members double-book a class."
   "findings": [{
     "id": string,       // scenario id
-    "classification": "regression" | "product-defect" | "test-defect" | "environment" | "needs-review",
+    "classification": "regression" | "product-defect" | "other-change" | "test-defect" | "environment" | "needs-review",
     "severity": "critical" | "major" | "minor",
     "title": string,    // the observable defect as a user would see it, e.g. "Duplicate booking is accepted for the same member and class".
                         // Never the suspected code change; no scenario ids

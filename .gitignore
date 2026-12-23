@@ -1,4 +1,8 @@
 node_modules/
-runs/
 .omega/
 .env
+# Run evidence (screenshots, traces, reports) stays local; each night's run log and summary are kept as proof of the run.
+runs/**
+!runs/**/
+!runs/night-*/run.log
+!runs/night-*/night.json

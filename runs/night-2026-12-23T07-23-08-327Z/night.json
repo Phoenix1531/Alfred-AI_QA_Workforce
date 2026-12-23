@@ -1,0 +1,150 @@
+{
+  "id": "night-2026-12-23T07-23-08-327Z",
+  "target": "flexfit",
+  "started": "2026-12-23T07:23:08.329Z",
+  "finished": "2026-12-23T07:29:24.728Z",
+  "laps": [
+    {
+      "ticket": "KAN-4",
+      "summary": "Members can cancel their own eligible class bookings",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-4",
+      "pr": {
+        "number": 1,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/1"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-18",
+          "created": true,
+          "scenario": "REG-CANCEL-RESTORES-CREDIT",
+          "verdict": "regression",
+          "title": "Cancelling an eligible booking does not restore the credit to the membership",
+          "severity": "critical"
+        }
+      ],
+      "investigation": {
+        "summary": "PR #1 removes the credit-restoration logic from the booking cancellation handler, so members who cancel an eligible booking 12+ hours before class start do not get their credit back.",
+        "findings": [
+          {
+            "id": "REG-CANCEL-RESTORES-CREDIT",
+            "classification": "regression",
+            "severity": "critical",
+            "title": "Cancelling an eligible booking does not restore the credit to the membership",
+            "impact": "Members who cancel a booked or waitlisted class at least 12 hours before it starts permanently lose the credit they spent, leaving the membership with a lower credit balance than they paid for.",
+            "component": "src/server/routers/bookings.ts#bookingsRouter.cancel",
+            "suspectedCause": "The PR diff deletes the block that looked up the membership for the cancelled booking and incremented creditsRemaining by creditsUsed when the cancellation was refundable, so the cancellation path now only updates the booking status and promotes the waitlist."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=1",
+        "analysedSha": "dfcb2a0d04cd466a9ce1441bc06f51b9d55cf7e3",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-CANCEL-RESTORES-CREDIT",
+          "title": "Cancelling an eligible booking restores its credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 7,
+            "message": "Credits should be 10",
+            "expected": 10,
+            "actual": 9
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T07-23-08-327Z/KAN-4/head/REG-CANCEL-RESTORES-CREDIT/07-expectCredits.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_b0d66087-d2d3-47e3-9a9e-2082a73ef3a9",
+      "status": "succeeded",
+      "ms": 174633
+    },
+    {
+      "ticket": "KAN-8",
+      "summary": "Make class booking faster",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-8",
+      "pr": {
+        "number": 4,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/4"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-19",
+          "created": true,
+          "scenario": "REG-NO-DUPLICATE-BOOKING",
+          "verdict": "regression",
+          "title": "A member can book the same class twice and is charged twice",
+          "severity": "major"
+        }
+      ],
+      "investigation": {
+        "summary": "PR #4 removes the duplicate-booking guard from bookClass, so a member can now book the same class twice.",
+        "findings": [
+          {
+            "id": "REG-NO-DUPLICATE-BOOKING",
+            "classification": "regression",
+            "severity": "major",
+            "title": "A member can book the same class twice and is charged twice",
+            "impact": "Any member booking the same class a second time is accepted instead of rejected, so duplicate bookings and an extra credit deduction can occur.",
+            "component": "src/server/services/booking-service.ts#bookClass",
+            "suspectedCause": "The PR diff deletes the existing-booking lookup (select from bookings filtered by classId, userId and status booked/waitlisted) together with the TRPCError CONFLICT throw in bookClass, and the diff shows no replacement duplicate guard."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=4",
+        "analysedSha": "33c952e5d24f52c65a4ad3631744b9baedbdec46",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        },
+        {
+          "id": "REG-NO-DUPLICATE-BOOKING",
+          "title": "A member cannot book the same class twice",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Booking \"Strength Basics\" a second time should be rejected",
+            "expected": "rejected",
+            "actual": "accepted (200)"
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T07-23-08-327Z/KAN-8/head/REG-NO-DUPLICATE-BOOKING/04-expectBookingRejected.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_3592e3f5-5fd1-40b2-bfd2-69365eb5b56a",
+      "status": "succeeded",
+      "ms": 199243
+    }
+  ],
+  "suite": []
+}

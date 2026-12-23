@@ -61,3 +61,76 @@
 
     Acceptance criteria:
     1. Plan name, status, valid-until date and credits are visible at a glance.
+
+- slug: credits-badge
+  type: Story
+  summary: Show remaining class credits in the top navigation
+  branch: pr/credits-badge
+  pr_title: Show remaining credits in the navigation bar
+  ready: false
+  description: |
+    As a member, I want to see how many class credits I have left from any page so I know whether I can book before I try.
+
+    Acceptance criteria:
+    1. When signed in with an active membership, the top navigation shows the remaining credits (e.g. "10 credits").
+    2. Members on an unlimited plan see "Unlimited" instead of a number.
+    3. Members without an active membership see no credits in the navigation.
+    4. The count updates after booking or cancelling a class.
+
+- slug: free-cancel-deadline
+  type: Story
+  summary: Show the free cancellation deadline on upcoming bookings
+  branch: pr/free-cancel-deadline
+  pr_title: Show free cancellation deadline on dashboard bookings
+  ready: false
+  description: |
+    As a member, I want to know until when I can cancel a booking for free so I don't lose credits by cancelling too late.
+
+    Acceptance criteria:
+    1. Each upcoming booking on the dashboard shows "Free cancellation until <date and time>", 12 hours before the class starts.
+    2. Bookings already inside the 12-hour window show "Cancelling now won't refund credits" instead.
+    3. The booking status badge and the Cancel button are unchanged.
+
+- slug: plan-price-per-class
+  type: Story
+  summary: Show the price per class on membership plans
+  branch: pr/plan-price-per-class
+  pr_title: Show effective price per class on the plans page
+  ready: false
+  description: |
+    As a prospective member, I want to compare plans by what each class costs me so I can pick the best value.
+
+    Acceptance criteria:
+    1. Each credit pack on /plans shows its price divided by its credits, rounded to the nearest rupee (e.g. "₹350 per class").
+    2. The per-class price uses the same currency formatting as the plan price.
+    3. Unlimited plans show "Unlimited classes" instead of a per-class price.
+
+- slug: peak-hour-pricing
+  type: Story
+  summary: Peak-hour classes cost one extra credit
+  branch: pr/peak-hour-pricing
+  pr_title: Add peak-hour pricing for evening classes
+  ready: false
+  description: |
+    Evening classes are always full. Charge one extra credit for classes in the evening peak to spread demand across the day.
+
+    Acceptance criteria:
+    1. Classes starting between 17:00 and 20:00 cost one extra credit.
+    2. Off-peak classes cost their normal credits.
+    3. The credits deducted from the membership and recorded on the booking match the class's cost.
+    4. Peak classes show a "Peak" tag on the schedule.
+
+- slug: kiosk-checkin-code
+  type: Task
+  summary: Kiosk shows members a check-in code for the front desk
+  branch: pr/kiosk-checkin-code
+  pr_title: Add a check-in code to the kiosk
+  ready: false
+  description: |
+    The front desk wants members to confirm their identity at the kiosk with a short code before being checked in.
+
+    Acceptance criteria:
+    1. After a member is selected on the kiosk, a 6-digit check-in code is shown.
+    2. Entering the shown code and verifying it says the code is accepted.
+    3. Entering a wrong code says the code is invalid.
+    4. A code can only be used once.

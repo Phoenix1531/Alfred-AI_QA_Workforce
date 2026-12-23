@@ -1,0 +1,20 @@
+{
+  "id": "night-2026-12-20T18-51-14-330Z",
+  "target": "flexfit",
+  "started": "2026-12-20T18:51:14.331Z",
+  "finished": "2026-12-20T18:55:50.928Z",
+  "laps": [
+    {
+      "ticket": "KAN-4",
+      "summary": "Members can cancel their own eligible class bookings",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-4",
+      "pr": {
+        "number": 1,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/1"
+      },
+      "omegaRun": "workflow_run_3c7a6d43-714d-486b-83c4-8172f38baa01",
+      "status": "failed",
+      "ms": 274620
+    }
+  ]
+}

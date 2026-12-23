@@ -31,6 +31,8 @@ for (const t of tickets) {
       "--title", `${key}: ${t.pr_title}`, "--body", `Jira: ${browseUrl(key)}`);
     await addRemoteLink(key, prUrl, `PR: ${t.pr_title}`);
   }
-  if ((await getTicket(key)).status !== "Ready for QA") await transition(key, "Ready for QA");
-  console.log(`${key}  ${t.summary}  ${prUrl || "(no PR)"}`);
+  // `ready: false` tickets wait In Progress (deployed to QA) until a developer moves them to Ready for QA during the night.
+  const want = t.ready === false ? "In Progress" : "Ready for QA";
+  if ((await getTicket(key)).status !== want) await transition(key, want);
+  console.log(`${key}  ${want.padEnd(12)}  ${t.summary}  ${prUrl || "(no PR)"}`);
 }

@@ -62,6 +62,9 @@ export type Model = {
   suite: { ticket: string; key?: string; kind?: "coverage" | "bug"; bug?: string; status: string; scenarios: string[]; branch?: string; pr?: string; reason?: string }[];
   history: { date: string; tested: number; done: number; bugs: number }[];
   resumes: string[]; // times the night was restarted after an interruption
+  dutyUntil?: string;
+  // What went wrong with Alfred itself: logged problems plus what the results show (flaky tests, no Sonar analysis...)
+  selfIssues: { at?: string; kind: string; key?: string; message: string }[];
 };
 
 type DiffFile = { file: string; added: number; removed: number; oldStart?: number; oldLen?: number; newStart?: number };
@@ -189,6 +192,31 @@ export function buildModel(night: any, nightDir: string): Model {
     suite: night.suite ?? [],
     history,
     resumes: night.resumes ?? [],
+    dutyUntil: night.dutyUntil,
+    selfIssues: [
+      ...(night.issues ?? []),
+      // Nights saved before issues were logged still record their restarts.
+      ...(night.issues?.some((i: any) => i.kind === "interrupted") ? [] : (night.resumes ?? []).map((at: string) => ({ at, kind: "interrupted", message: "The run was interrupted and restarted; it continued from the last saved step." }))),
+      ...tickets.flatMap((t) =>
+        t.scenarios
+          .filter((s) => ["flaky", "blocked"].includes(s.verdict))
+          .map((s) => ({
+            kind: s.verdict,
+            key: t.key,
+            message:
+              s.verdict === "flaky"
+                ? `${s.id} failed once on QA and passed on the rerun; Alfred could not tell if it is a real problem.`
+                : `${s.id} could not run to the end (${String(s.failure?.message ?? "setup error").slice(0, 140)}); no verdict.`,
+          })),
+      ),
+      ...tickets
+        .filter((t) => t.started && t.sonar && ["PENDING", "NONE"].includes(t.sonar.status))
+        .map((t) => ({
+          kind: "sonar",
+          key: t.key,
+          message: t.sonar!.status === "PENDING" ? "SonarQube had not analysed the PR's latest commit yet, so its code quality was not checked." : "SonarQube has no analysis for this PR (it targets a branch other than main), so its code quality was not checked.",
+        })),
+    ],
   };
 }
 
