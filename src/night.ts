@@ -8,7 +8,7 @@ import { findPr } from "./integrations/github.js";
 import * as jira from "./integrations/jira.js";
 import { deployedToQa } from "./qa/env.js";
 import { loadTarget } from "./qa/runner.js";
-import { renderReport } from "./report.js";
+import { writeReports } from "./report.js";
 import { runJob } from "./workflow.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
@@ -93,5 +93,5 @@ for (const task of runSuite ? suiteTasks(laps, nightDir) : []) {
 
 const night = { id: nightId, target, started, finished: new Date().toISOString(), laps, suite };
 writeFileSync(join(nightDir, "night.json"), JSON.stringify(night, null, 2));
-writeFileSync(join(nightDir, "report.html"), renderReport(night, nightDir));
-console.log(`\n🏁 Race report: ${join(nightDir, "report.html")}`);
+const reports = writeReports(night, nightDir);
+console.log(`\n🏁 Race report: ${reports.f1}\n🎩 Morning briefing: ${reports.alfred}`);

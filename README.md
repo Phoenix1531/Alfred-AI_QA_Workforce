@@ -528,7 +528,7 @@ Hackathon build (Dec 2026). What runs today against real services, and what is s
 | Verdicts | ✅ regression / pre-existing / flaky (failure rerun once) / blocked / needs review |
 | Jira | ✅ Bugs with repro steps + screenshot, linked and deduped; ticket → Done or In Progress. Uses REST: Atlassian's MCP server refuses Jira calls for this site |
 | Tirion | ✅ Writes new regression scenarios for uncovered acceptance criteria; Alfred only keeps ones that pass. Slow (~20 min) and not always successful |
-| F1 race report | ✅ `runs/night-*/report.html` (`pnpm alfred:report` to rebuild) |
+| F1 race report | ✅ `runs/night-*/report-f1.html` and `report-alfred.html` (`pnpm alfred:report` to rebuild) |
 | Product knowledge | 🟡 Hand-written graph in `qa/targets/flexfit/product-profile.yaml`, no automatic discovery |
 | Scheduling | 🟡 `pnpm alfred:schedule [23:00]` (local loop); Omega cron needs an Omega Studio project |
 | SonarQube, dashboard app, webhooks, versioned memory, parallel tickets | ❌ Roadmap |
