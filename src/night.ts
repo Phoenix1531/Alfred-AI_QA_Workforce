@@ -8,7 +8,7 @@ import { findPr } from "./integrations/github.js";
 import * as jira from "./integrations/jira.js";
 import { deployedToQa } from "./qa/env.js";
 import { loadTarget } from "./qa/runner.js";
-import { writeReports } from "./report.js";
+import { postToJira, writeReports } from "./report.js";
 import { runJob } from "./workflow.js";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
@@ -95,3 +95,10 @@ const night = { id: nightId, target, started, finished: new Date().toISOString()
 writeFileSync(join(nightDir, "night.json"), JSON.stringify(night, null, 2));
 const reports = writeReports(night, nightDir);
 console.log(`\n🏁 Race report: ${reports.f1}\n🎩 Morning briefing: ${reports.alfred}`);
+try {
+  const posted = await postToJira(night, nightDir);
+  writeFileSync(join(nightDir, "night.json"), JSON.stringify({ ...night, jiraReport: posted }, null, 2));
+  console.log(`📋 Jira report: ${posted.key} ${posted.url}`);
+} catch (e) {
+  console.error(`Jira report not posted: ${(e as Error).message}`); // the HTML reports are already on disk
+}

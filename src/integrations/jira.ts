@@ -99,7 +99,8 @@ export async function comment(key: string, text: string) {
   await jira(`/issue/${key}/comment`, { method: "POST", body: JSON.stringify({ body: textToAdf(text) }) });
 }
 
-export async function createIssue(issue: { type: string; summary: string; description: string; labels: string[] }): Promise<string> {
+/** description: plain text (converted to ADF) or a ready ADF document. */
+export async function createIssue(issue: { type: string; summary: string; description: string | object; labels: string[] }): Promise<string> {
   const { key } = await jira("/issue", {
     method: "POST",
     body: JSON.stringify({
@@ -107,7 +108,7 @@ export async function createIssue(issue: { type: string; summary: string; descri
         project: { key: project() },
         issuetype: { name: issue.type },
         summary: issue.summary.slice(0, 250),
-        description: textToAdf(issue.description),
+        description: typeof issue.description === "string" ? textToAdf(issue.description) : issue.description,
         labels: issue.labels,
       },
     }),
@@ -155,7 +156,7 @@ export async function createBug(bug: { summary: string; description: string; rel
 }
 
 /** "Relates" link between two issues, unless one already exists. */
-async function link(a: string, b: string) {
+export async function link(a: string, b: string) {
   const { fields } = await jira(`/issue/${a}?fields=issuelinks`);
   const linked = fields.issuelinks.some((l: any) => (l.inwardIssue ?? l.outwardIssue)?.key === b);
   if (!linked) {
