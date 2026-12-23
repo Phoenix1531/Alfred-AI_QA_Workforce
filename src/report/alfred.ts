@@ -1,183 +1,237 @@
-// Alfred theme: the night as a morning letter from the butler — the ledger, case files, Mr. Fox's inspection.
-import { duration, esc, hhmm, longDate, shortSha, type Model, type Ticket } from "./model.js";
+// Alfred theme: the nightly QA report in plain words on a dark, Batcave-like page.
+// The theme lives in colour, type and the crest only; every heading and status reads plainly for people and agents.
+import { duration, esc, hhmm, keyLinker, longDate, shortSha, type Model } from "./model.js";
 
-const DISPOSITION: Record<string, string> = {
-  passed: "Settled — moved to Done",
-  failed: "Returned to the workshop",
-  "needs-review": "Awaiting your judgement",
-  "no-pr": "Never reached me — no pull request",
-  "not-deployed": "Not yet in the house — not on QA",
-  error: "Interrupted — the run failed",
+let K: (key: string) => string = esc;
+
+const RESULT: Record<string, { label: string; cls: string }> = {
+  passed: { label: "Passed — moved to Done", cls: "ok" },
+  failed: { label: "Failed — back to In Progress", cls: "bad" },
+  "needs-review": { label: "Needs review — left in Ready for QA", cls: "warn" },
+  "no-pr": { label: "Not tested — no pull request linked", cls: "off" },
+  "not-deployed": { label: "Not tested — PR not deployed to QA", cls: "off" },
+  error: { label: "Run error — not judged", cls: "warn" },
 };
+const VERDICT: Record<string, string> = {
+  ok: "Passed",
+  regression: "Regression",
+  "pre-existing": "Already broken on main",
+  flaky: "Flaky",
+  blocked: "Blocked",
+  "needs-review": "Needs review",
+};
+const ORDER = ["failed", "needs-review", "error", "passed", "not-deployed", "no-pr"];
 
-const words = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-const num = (n: number) => words[n] ?? String(n);
-const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-const keys = (ts: Ticket[]) => list(ts.map((t) => `<span class="sc">${esc(t.key)}</span>`));
+const CREST = `<svg class="crest" viewBox="0 0 120 48" aria-hidden="true"><path fill="currentColor" d="M60 9c2 3 3 6 3 9l4-6 1 9c6-9 21-11 33-7-8 3-12 9-11 17-6-6-15-6-19 0-4-6-8-3-11 4-3-7-7-10-11-4-4-6-13-6-19 0 1-8-3-14-11-17 12-4 27-2 33 7l1-9 4 6c0-3 1-6 3-9z"/></svg>`;
 
-// A small bat crest, drawn rather than borrowed.
-const CREST = `<svg viewBox="0 0 120 48" width="84" aria-hidden="true"><path fill="currentColor" d="M60 9c2 3 3 6 3 9l4-6 1 9c6-9 21-11 33-7-8 3-12 9-11 17-6-6-15-6-19 0-4-6-8-3-11 4-3-7-7-10-11-4-4-6-13-6-19 0 1-8-3-14-11-17 12-4 27-2 33 7l1-9 4 6c0-3 1-6 3-9z"/></svg>`;
+const dot = (cls: string) => `<i class="dot ${cls}" aria-hidden="true"></i>`;
 
-function letter(m: Model) {
-  const by = (o: string) => m.tickets.filter((t) => t.outcome === o);
-  const done = by("passed");
-  const back = by("failed");
-  const review = by("needs-review");
-  const absent = m.tickets.filter((t) => !t.started);
-  const p: string[] = [];
-  p.push(
-    `While the house slept, I attended to the ${num(m.tickets.length)} matter${m.tickets.length === 1 ? "" : "s"} the team left marked Ready for QA, comparing each change on QA against the staging copy of the main line.`,
-  );
-  const tally: string[] = [];
-  if (done.length) tally.push(`${keys(done)} ${done.length === 1 ? "is" : "are"} in good order and now marked Done.`);
-  if (back.length) tally.push(`I have sent ${keys(back)} back to the workshop.`);
-  if (review.length) tally.push(`I would rather you looked at ${keys(review)} yourself.`);
-  if (absent.length) tally.push(`${keys(absent)} never reached my desk.`);
-  if (tally.length) p.push(tally.join(" "));
-  const fresh = m.bugs.filter((b) => b.created);
-  if (m.bugs.length)
-    p.push(
-      `${fresh.length ? `I have opened ${num(fresh.length)} new case${fresh.length === 1 ? "" : "s"}` : "I have added to the existing cases"}. Each is written up below with the steps to see it for yourself and a photograph of the moment it went wrong. I repeated every failure once before believing it.`,
-    );
-  else p.push("I found nothing broken. I checked twice, as is my habit.");
-  const sonar = m.tickets.filter((t) => t.sonar && t.sonar.status !== "NONE");
-  const rejected = sonar.filter((t) => t.sonar!.status === "ERROR");
-  if (sonar.length)
-    p.push(
-      rejected.length
-        ? `Mr. Fox has objected to the workmanship of ${keys(rejected)}; his notes are attached.`
-        : "Mr. Fox inspected the code itself and found nothing to object to.",
-    );
-  const added = m.suite.flatMap((s) => s.scenarios ?? []);
-  if (added.length)
-    p.push(`I have also taken the liberty of adding ${num(added.length)} new check${added.length === 1 ? "" : "s"} to our records, so these matters are looked after every night from now on.`);
-  return p.map((x) => `<p>${x}</p>`).join("");
+function attention(m: Model) {
+  const items: string[] = [];
+  for (const b of m.bugs.filter((b) => b.verdict === "regression"))
+    items.push(`${K(b.key)} <span class="sev">${esc(b.severity)}</span> ${esc(b.title)} <span class="muted">— from ${K(b.ticket)}${b.pr ? `, PR #${b.pr}` : ""}</span>`);
+  for (const b of m.bugs.filter((b) => b.verdict !== "regression"))
+    items.push(`${K(b.key)} ${esc(b.title)} <span class="muted">— already broken on main</span>`);
+  for (const t of m.tickets) {
+    if (t.sonar?.status === "ERROR") items.push(`${K(t.key)} PR #${t.pr?.number} fails the SonarQube quality gate`);
+    if (t.outcome === "needs-review")
+      items.push(`${K(t.key)} needs a human review: ${esc(t.scenarios.filter((s) => s.verdict !== "ok").map((s) => `${s.id} ${VERDICT[s.verdict] ?? s.verdict}`).join(", ") || "unclear result")}`);
+    if (t.outcome === "error") items.push(`${K(t.key)} could not be tested: ${esc(t.error ?? "run error")}`);
+    if (t.outcome === "no-pr") items.push(`${K(t.key)} has no linked pull request`);
+    if (t.outcome === "not-deployed") items.push(`${K(t.key)} PR #${t.pr?.number} is not deployed to QA yet`);
+  }
+  return `<section id="attention"><h2>Needs attention</h2>${
+    items.length ? `<ol class="attn">${items.map((i) => `<li>${i}</li>`).join("")}</ol>` : `<p class="muted">Nothing needs attention.</p>`
+  }</section>`;
 }
 
-function ledger(m: Model) {
-  return `<section><h2>The ledger</h2><table class="ledger"><thead><tr><th>Matter</th><th>Concerning</th><th>Disposition</th><th class="r">Time</th></tr></thead><tbody>
-    ${m.tickets
-      .map(
-        (t) => `<tr class="${t.outcome}"><td class="sc"><a href="${esc(t.url)}">${esc(t.key)}</a></td>
-        <td>${esc(t.summary)}${t.pr ? ` <a class="muted" href="${esc(t.pr.url)}">PR&nbsp;${t.pr.number}</a>` : ""}</td>
-        <td class="disp">${DISPOSITION[t.outcome] ?? esc(t.outcome)}${t.bugs.length ? ` — ${t.bugs.map((b) => `<a href="${esc(b.url)}">${esc(b.key)}</a>`).join(", ")}` : ""}</td>
-        <td class="r num">${t.started ? duration(t.ms) : "—"}</td></tr>`,
-      )
-      .join("")}</tbody></table></section>`;
+function tickets(m: Model) {
+  const rows = [...m.tickets].sort((a, b) => ORDER.indexOf(a.outcome) - ORDER.indexOf(b.outcome));
+  return `<section id="tickets"><h2>Tickets</h2><div class="scroll"><table class="grid">
+    <thead><tr><th>Ticket</th><th>Title</th><th>PR</th><th>Result</th><th>Tests</th><th class="r">Time</th></tr></thead><tbody>
+    ${rows
+      .map((t) => {
+        const r = RESULT[t.outcome] ?? { label: t.outcome, cls: "off" };
+        const passed = t.scenarios.filter((s) => s.verdict === "ok").length;
+        return `<tr><td class="mono">${K(t.key)}</td><td>${esc(t.summary)}</td>
+          <td class="mono">${t.pr ? `<a href="${esc(t.pr.url)}" target="_blank" rel="noopener">#${t.pr.number}</a>` : "—"}</td>
+          <td>${dot(r.cls)}${r.label}${t.bugs.length ? `<div class="sub">Bugs: ${t.bugs.map((b) => K(b.key)).join(", ")}</div>` : ""}</td>
+          <td class="mono">${t.scenarios.length ? `${passed}/${t.scenarios.length}` : "—"}</td>
+          <td class="r mono">${t.started ? duration(t.ms) : "—"}</td></tr>`;
+      })
+      .join("")}</tbody></table></div></section>`;
 }
 
-function caseFile(n: number, b: Model["bugs"][number]) {
+function bug(b: Model["bugs"][number]) {
   const regression = b.verdict === "regression";
-  const letterOf = String.fromCharCode(64 + n);
-  return `<article class="case">
-    <p class="caseno">Case No. <a href="${esc(b.url)}">${esc(b.key)}</a> · concerning ${esc(b.ticket)}${b.pr ? `, pull request ${b.pr}` : ""} · ${esc(b.severity)}</p>
+  const shot = (src: string | undefined, label: string) =>
+    src ? `<figure><figcaption>${label}</figcaption><div class="frame"><img src="${src}" alt="${esc(label)} screenshot"></div></figure>` : "";
+  return `<article class="bug" id="${esc(b.key)}">
+    <header><span class="mono">${K(b.key)}</span><span class="sev">${esc(b.severity)}</span><span class="muted">from ${K(b.ticket)}${b.pr ? `, PR #${b.pr}` : ""} · ${esc(b.scenario)}</span></header>
     <h3>${esc(b.title)}</h3>
-    <p>${
-      regression
-        ? `The main line behaves properly on staging (${shortSha(b.shas?.base)}); with the change on QA (${shortSha(b.shas?.head)}) it does not. It happened again when I tried a second time.`
-        : `This fails on staging and on QA alike, so the present change is not to blame. I have filed it so it is not forgotten.`
-    }${b.impact ? ` ${esc(b.impact)}` : ""}</p>
-    ${b.steps.length ? `<h4>To see it for yourself</h4><ol>${b.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
-    ${
-      b.failure
-        ? `<div class="pair"><div><h4>What ought to happen</h4><p class="num">${esc(JSON.stringify(b.failure.expected))}</p></div><div><h4>What I found</h4><p class="num">${esc(JSON.stringify(b.failure.actual))}</p></div></div>`
-        : ""
-    }
-    ${b.cause ? `<h4>My suspicion</h4><p>${esc(b.cause)}</p>` : ""}
-    ${b.screenshot ? `<figure><img src="${b.screenshot}" alt="Photograph of QA at the failing step of ${esc(b.scenario)}"><figcaption>Exhibit ${letterOf} — QA${b.failure ? `, step ${b.failure.step}` : ""}: ${esc(b.failure?.message ?? b.scenario)}</figcaption></figure>` : ""}
+    <p>${regression ? `Passes on staging (<span class="mono">${shortSha(b.shas?.base)}</span>), fails on QA (<span class="mono">${shortSha(b.shas?.head)}</span>). The failure repeated on a clean rerun.` : "Fails on staging and on QA alike: already broken on main, not caused by this PR."}${b.impact ? ` ${esc(b.impact)}` : ""}</p>
+    <div class="cols">
+      <div>${b.steps.length ? `<h4>Steps to reproduce</h4><ol>${b.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}</div>
+      <div>${b.failure ? `<h4>Expected vs actual</h4><dl class="ev"><dt>Step ${b.failure.step}</dt><dd>${esc(b.failure.message)}</dd><dt>Expected</dt><dd class="mono">${esc(JSON.stringify(b.failure.expected))}</dd><dt>Actual</dt><dd class="mono bad-t">${esc(JSON.stringify(b.failure.actual))}</dd></dl>` : ""}
+      ${b.cause ? `<h4>Suspected cause</h4><p>${esc(b.cause)}</p>` : ""}</div>
+    </div>
+    ${b.screenshot ? `<div class="shots">${shot(b.baseScreenshot, `Staging · step ${b.failure?.step ?? ""}`)}${shot(b.screenshot, `QA · step ${b.failure?.step ?? ""}`)}</div>` : ""}
   </article>`;
 }
 
-function fox(m: Model) {
+function quality(m: Model) {
   const rows = m.tickets.filter((t) => t.sonar);
   if (!rows.length) return "";
-  const verdict: Record<string, string> = { OK: "Sound", ERROR: "Not up to standard", PENDING: "Not yet examined", NONE: "Not examined" };
-  return `<section><h2>From Mr. Fox’s workshop</h2><p class="intro">SonarQube’s inspection of each pull request’s code.</p>
-    <table class="ledger"><tbody>${rows
+  const gate: Record<string, [string, string]> = { OK: ["Passed", "ok"], ERROR: ["Failed", "bad"], PENDING: ["Not analysed yet", "warn"], NONE: ["No analysis", "off"] };
+  return `<section id="quality"><h2>Code quality <small>SonarQube quality gate per PR</small></h2><div class="scroll"><table class="grid"><thead><tr><th>Ticket</th><th>PR</th><th>Gate</th><th>Findings</th></tr></thead><tbody>
+    ${rows
       .map((t) => {
         const s = t.sonar!;
-        const notes = [...s.failedConditions.map((c: any) => `${c.metric}: ${c.actual} against a limit of ${c.threshold}`), ...s.issues.map((i: any) => `${i.message} (${i.where})`)];
-        return `<tr class="${s.status === "ERROR" ? "failed" : ""}"><td class="sc">${esc(t.key)}</td><td>${t.pr ? `Pull request ${t.pr.number}` : ""}</td>
-          <td class="disp"><a href="${esc(s.url)}">${verdict[s.status] ?? s.status}</a>${notes.length ? `<ul>${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</td></tr>`;
+        const [label, cls] = gate[s.status] ?? [s.status, "off"];
+        const notes = [...s.failedConditions.map((c: any) => `${c.metric}: ${c.actual} (limit ${c.threshold})`), ...s.issues.map((i: any) => `${i.severity} ${i.type}: ${i.message} — ${i.where}`)];
+        return `<tr><td class="mono">${K(t.key)}</td><td class="mono">${t.pr ? `#${t.pr.number}` : ""}</td><td class="nowrap">${dot(cls)}<a href="${esc(s.url)}" target="_blank" rel="noopener">${label}</a></td>
+          <td>${notes.length ? `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : `<span class="muted">None</span>`}</td></tr>`;
       })
+      .join("")}</tbody></table></div></section>`;
+}
+
+function suite(m: Model) {
+  if (!m.suite.length) return "";
+  return `<section id="suite"><h2>New regression tests <small>written by Tirion, kept only if they pass on QA</small></h2><table class="grid"><tbody>
+    ${m.suite
+      .map(
+        (s) => `<tr><td class="mono">${K(s.ticket)}</td><td>${s.scenarios?.length ? s.scenarios.map((id) => `<span class="mono">${esc(id)}</span>`).join("<br>") : `<span class="muted">None kept${s.reason ? `: ${esc(s.reason)}` : ""}</span>`}</td>
+        <td class="nowrap">${s.status === "published" ? `${dot("ok")}<a href="${esc(s.pr)}" target="_blank" rel="noopener">PR opened</a>` : s.status === "validated" ? `${dot("ok")}Validated` : `${dot("off")}Rejected`}</td></tr>`,
+      )
       .join("")}</tbody></table></section>`;
 }
 
-function archive(m: Model) {
-  if (!m.suite.length) return "";
-  return `<section><h2>Additions to the archive</h2><p class="intro">New regression checks written overnight by Tirion; kept only because they pass on QA.</p><ul class="plain">
-    ${m.suite
-      .map((s) =>
-        s.scenarios?.length
-          ? `<li><span class="sc">${esc(s.ticket)}</span> — ${s.scenarios.map((id) => `<span class="num">${esc(id)}</span>`).join(", ")}${s.status === "published" && s.pr ? ` · <a href="${esc(s.pr)}">for your approval</a>` : ""}</li>`
-          : `<li><span class="sc">${esc(s.ticket)}</span> — nothing worth keeping${s.reason ? `: ${esc(s.reason)}` : ""}</li>`,
-      )
-      .join("")}</ul></section>`;
+function details(m: Model) {
+  const shas = m.bugs[0]?.shas;
+  return `<section id="details"><h2>Run details</h2><dl class="kv">
+    <dt>Run</dt><dd class="mono">${esc(m.id)}</dd>
+    <dt>Window</dt><dd>${hhmm(m.started)} – ${hhmm(m.finished)} (${duration(new Date(m.finished).getTime() - new Date(m.started).getTime())})</dd>
+    ${m.resumes.length ? `<dt>Resumed</dt><dd>${m.resumes.map(hhmm).join(", ")} — the run was interrupted and continued from its last checkpoint; finished work was not repeated</dd>` : ""}
+    ${shas ? `<dt>Compared</dt><dd>staging <span class="mono">${shortSha(shas.base)}</span> (main) vs QA <span class="mono">${shortSha(shas.head)}</span></dd>` : ""}
+    <dt>Omega runs</dt><dd>${m.tickets.filter((t) => t.omegaRun).map((t) => `${K(t.key)} <span class="mono muted">${esc(t.omegaRun)}</span>`).join("<br>") || "—"}</dd>
+  </dl></section>`;
 }
 
 export function renderAlfred(m: Model) {
+  K = keyLinker(m);
+  const count = (o: string) => m.tickets.filter((t) => t.outcome === o).length;
+  const tested = m.tickets.filter((t) => t.started).length;
+  const stats: [string, number, string][] = [
+    ["Tested", tested, ""],
+    ["Passed", count("passed"), "ok"],
+    ["Failed", count("failed"), count("failed") ? "bad" : ""],
+    ["Bugs filed", m.bugs.filter((b) => b.created).length, ""],
+    ["Not tested", m.tickets.length - tested, ""],
+  ];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>A morning briefing · ${esc(longDate(m.started))}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<title>Alfred · Nightly QA report · ${esc(longDate(m.started))}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#F3EEE4;--sheet:#FBF8F2;--ink:#221F1B;--muted:#77705F;--rule:#D9CFBE;--ox:#7A2323}
+:root{
+  --bg:#0B0D10;--rail:#0F1216;--surface:#14181D;--raise:#1A1F25;--line:#232931;--line-2:#2E353E;
+  --text:#E9E5DC;--soft:#B9B4AA;--muted:#837E76;
+  --gold:#C9A75E;
+  --ok:#7DB38E;--bad:#E07563;--warn:#D9AB4F;--off:#6B6F76;
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.65 "EB Garamond",Georgia,serif}
-main{max-width:780px;margin:48px auto;background:var(--sheet);padding:72px 84px 64px;box-shadow:0 1px 0 var(--rule),0 0 0 1px var(--rule)}
-a{color:inherit;text-decoration-color:var(--rule);text-underline-offset:3px}a:hover{text-decoration-color:var(--ox)}
-.sc{font-variant:small-caps;letter-spacing:.06em;font-feature-settings:"smcp","c2sc"}
-.num{font-variant-numeric:tabular-nums lining-nums}
-.muted{color:var(--muted)}
-.head{text-align:center;color:var(--ink)}
-.head svg{color:var(--ink);opacity:.88}
-.house{font:600 13px "Cormorant Garamond",serif;letter-spacing:.42em;margin:10px 0 2px}
-.addr{font-size:13px;color:var(--muted);letter-spacing:.08em}
-hr{border:0;border-top:1px solid var(--rule);margin:30px 0}
-.date{text-align:right;font-style:italic;color:var(--muted);margin:0 0 28px}
-h1{font:italic 500 38px/1.1 "Cormorant Garamond",serif;margin:0 0 26px;letter-spacing:.01em}
-.salute{margin:0 0 14px}
-.body p{margin:0 0 14px;text-align:justify;hyphens:auto}
-section{margin-top:44px}
-h2{font:600 14px "Cormorant Garamond",serif;letter-spacing:.32em;text-transform:uppercase;text-align:center;margin:0 0 18px}
-h2::before,h2::after{content:"—";color:var(--rule);margin:0 14px;letter-spacing:0}
-.intro{text-align:center;font-style:italic;color:var(--muted);margin:-8px 0 18px;font-size:16px}
-table{width:100%;border-collapse:collapse;font-size:16px}
-.ledger th{font-weight:500;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);text-align:left;padding:0 12px 8px 0;border-bottom:1px solid var(--ink)}
-.ledger td{padding:12px 12px 12px 0;border-bottom:1px solid var(--rule);vertical-align:top}
-.ledger .r{text-align:right;padding-right:0}
-.ledger .disp{font-style:italic}.ledger .disp a{white-space:nowrap}
-.ledger tr.failed .disp{color:var(--ox)}
-.ledger tr.no-pr,.ledger tr.not-deployed{color:var(--muted)}
-.ledger ul{margin:6px 0 0;padding-left:18px;font-style:normal;font-size:15px}
-.case{padding:30px 0 34px;border-bottom:1px solid var(--rule)}
-.case:last-child{border-bottom:0}
-.caseno{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--ox);margin:0 0 6px}
-.case h3{font:italic 500 28px/1.2 "Cormorant Garamond",serif;margin:0 0 14px}
-.case h4{font:600 13px "Cormorant Garamond",serif;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin:20px 0 6px}
-.case ol{margin:0;padding-left:22px}.case ol li{margin:2px 0}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}.pair p{font-size:24px;margin:0}
-figure{margin:24px 0 0;padding:10px;background:#fff;border:1px solid var(--rule);transform:rotate(-.4deg)}
-figure img{width:100%;max-height:460px;object-fit:cover;object-position:top;display:block;filter:sepia(.12) contrast(.98)}
-figcaption{font-style:italic;font-size:14px;color:var(--muted);margin-top:8px;text-align:center}
-.plain{list-style:none;padding:0;margin:0}.plain li{padding:8px 0;border-bottom:1px solid var(--rule)}
-.close{margin-top:48px}
-.close p{margin:0 0 6px}
-.sig{font:italic 500 40px "Cormorant Garamond",serif;margin:10px 0 0}
-.ps{margin-top:34px;font-size:14px;color:var(--muted)}
-.ps code{font:12px ui-monospace,monospace;word-break:break-all}
-@media (max-width:720px){main{margin:0;padding:40px 18px;box-shadow:none}body{font-size:17px}.pair{grid-template-columns:1fr;gap:8px}.ledger td:nth-child(4),.ledger th:nth-child(4){display:none}h1{font-size:30px}}
-</style></head><body><main>
-<div class="head">${CREST}<div class="house">WAYNE MANOR</div><div class="addr">1007 Mountain Drive · Gotham</div></div>
-<hr>
-<p class="date">${esc(longDate(m.finished))}, ${hhmm(m.finished)}</p>
-<h1>A morning briefing</h1>
-<p class="salute">Master Wayne,</p>
-<div class="body">${letter(m)}</div>
-${ledger(m)}
-${m.bugs.length ? `<section><h2>Case files</h2>${m.bugs.map((b, i) => caseFile(i + 1, b)).join("")}</section>` : ""}
-${fox(m)}
-${archive(m)}
-<div class="close"><p>Your tea is on the desk, and the cases are filed in Jira should you wish to read them there.</p><p>I remain, as ever, at your service.</p><p class="sig">Alfred</p></div>
-<p class="ps">P.S. The night ran from ${hhmm(m.started)} to ${hhmm(m.finished)}. My working notes are kept in Omega: ${m.tickets.filter((t) => t.omegaRun).map((t) => `<span class="sc">${esc(t.key)}</span> <code>${esc(t.omegaRun)}</code>`).join(" · ") || "none"}.</p>
-</main></body></html>`;
+html{background:var(--bg)}
+body{margin:0;color:var(--text);font:15px/1.6 Inter,system-ui,sans-serif;
+  background:
+    radial-gradient(900px 420px at 78% -140px, rgba(201,167,94,.10), transparent 70%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.012) 0 2px, transparent 2px 6px),
+    var(--bg);
+  background-attachment:fixed}
+a{color:inherit;text-decoration-color:var(--line-2);text-underline-offset:3px}a:hover{color:var(--gold);text-decoration-color:var(--gold)}
+a.key{text-decoration:underline;text-decoration-color:rgba(201,167,94,.55);text-decoration-thickness:1px;white-space:nowrap}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.9em}
+.muted{color:var(--muted)}.nowrap{white-space:nowrap}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh;background:linear-gradient(90deg,var(--rail) 280px,transparent 280px)}
+aside{position:sticky;top:0;height:100vh;overflow:auto;background:linear-gradient(180deg,var(--rail),rgba(15,18,22,.92));border-right:1px solid var(--line);padding:32px 26px}
+.crest{width:58px;color:var(--gold);display:block;margin-bottom:14px;filter:drop-shadow(0 0 18px rgba(201,167,94,.25))}
+.brand{font:600 12px Inter,sans-serif;letter-spacing:.32em;color:var(--gold)}
+.title{font:500 30px/1.1 "Cormorant Garamond",serif;margin:6px 0 4px;color:var(--text)}
+.when{color:var(--muted);font-size:13px;margin:0 0 26px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:26px}
+.stats div{background:var(--surface);padding:12px 14px}
+.stats span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stats strong{font:500 24px "IBM Plex Mono",monospace}
+.stats .ok strong{color:var(--ok)}.stats .bad strong{color:var(--bad)}
+.stats div:last-child:nth-child(odd){grid-column:span 2}
+.nav h5{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:500}
+.nav a{display:flex;gap:10px;align-items:baseline;text-decoration:none;padding:7px 8px;margin:0 -8px;border-radius:6px;color:var(--soft);font-size:13px}
+.nav a:hover{background:var(--raise);color:var(--text)}
+.nav a b{font:500 12px "IBM Plex Mono",monospace;color:var(--text);min-width:52px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--off)}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.warn{background:var(--warn)}
+.nav .dot{margin:0;flex:none;align-self:center}
+main{padding:40px 48px 72px;max-width:1080px}
+section{margin-bottom:44px}
+h2{font:600 13px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:baseline}
+h2::before{content:"";width:14px;height:1px;background:var(--gold);align-self:center}
+h2 small{font-size:12px;letter-spacing:0;text-transform:none;color:var(--muted);font-weight:400}
+.attn{margin:0;padding:0;list-style:none;counter-reset:a;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.attn li{counter-increment:a;padding:12px 16px 12px 44px;position:relative;border-top:1px solid var(--line)}
+.attn li:first-child{border-top:0}
+.attn li::before{content:counter(a);position:absolute;left:16px;top:12px;font:500 12px "IBM Plex Mono",monospace;color:var(--gold)}
+.sev{font:500 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--bad);border:1px solid rgba(224,117,99,.4);border-radius:4px;padding:1px 6px;margin:0 6px;white-space:nowrap}
+.scroll{overflow-x:auto}
+.grid{width:100%;border-collapse:collapse;font-size:14px}
+.grid th{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500;text-align:left;padding:0 14px 10px 0}
+.grid td{padding:12px 14px 12px 0;border-top:1px solid var(--line);vertical-align:top}
+.grid .r{text-align:right;padding-right:0}
+.grid ul{margin:0;padding-left:16px}
+.sub{font-size:12px;color:var(--muted);margin-top:2px}
+.bug{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px 24px;margin-bottom:18px}
+.bug header{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px}
+.bug h3{font:500 24px/1.25 "Cormorant Garamond",serif;margin:8px 0 10px;color:var(--text)}
+.bug p{color:var(--soft);margin:0 0 12px}
+.bug h4{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:14px 0 6px}
+.bug ol{margin:0;padding-left:20px;color:var(--soft)}
+.cols{display:grid;grid-template-columns:1.2fr 1fr;gap:28px}
+.ev{display:grid;grid-template-columns:80px 1fr;gap:4px 12px;margin:0}
+.ev dt{color:var(--muted);font-size:13px}.ev dd{margin:0}
+.bad-t{color:var(--bad)}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+figure{margin:0}
+figcaption{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.frame{height:300px;overflow:hidden;border-radius:8px;border:1px solid var(--line-2);background:#000}
+.frame img{width:160%;max-width:none;margin-left:-30%;display:block}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:8px 16px;margin:0;font-size:14px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word}
+.sign{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.sign em{font:italic 500 20px "Cormorant Garamond",serif;color:var(--gold)}
+@media (max-width:900px){
+  .layout{grid-template-columns:minmax(0,1fr);background:none}
+  .nav{display:none}
+  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:24px 16px}
+  main{padding:28px 16px 56px}
+  .cols,.shots{grid-template-columns:1fr}
+  #tickets .grid th:nth-child(2),#tickets .grid td:nth-child(2){min-width:160px}
+}
+</style></head><body><div class="layout">
+<aside>
+  ${CREST}
+  <div class="brand">ALFRED</div>
+  <div class="title">Nightly QA report</div>
+  <p class="when">${esc(longDate(m.started))}<br>${hhmm(m.started)} – ${hhmm(m.finished)} · ${esc(String(m.target))}</p>
+  <div class="stats">${stats.map(([k, v, c]) => `<div class="${c}"><span>${k}</span><strong>${v}</strong></div>`).join("")}</div>
+  <nav class="nav"><h5>Tickets</h5>${[...m.tickets]
+    .sort((a, b) => ORDER.indexOf(a.outcome) - ORDER.indexOf(b.outcome))
+    .map((t) => `<a href="${t.bugs[0] ? `#${esc(t.bugs[0].key)}` : "#tickets"}" title="${esc(`${t.key}: ${t.summary}`)}">${dot(RESULT[t.outcome]?.cls ?? "off")}<b>${esc(t.key)}</b><span>${esc(t.summary)}</span></a>`)
+    .join("")}</nav>
+</aside>
+<main>
+${attention(m)}
+${tickets(m)}
+${m.bugs.length ? `<section id="bugs"><h2>Bugs <small>${m.bugs.length} found in this run</small></h2>${m.bugs.map(bug).join("")}</section>` : ""}
+${quality(m)}
+${suite(m)}
+${details(m)}
+<div class="sign"><span>Generated by Alfred · orchestrated by Omega · tested with Playwright · code checked by SonarQube · tests written by Tirion</span><em>— Alfred</em></div>
+</main></div></body></html>`;
 }

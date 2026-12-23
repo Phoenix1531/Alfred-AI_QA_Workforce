@@ -1,5 +1,7 @@
 // F1 theme: the night as an FIA-style document — provisional classification, stewards' decisions, race control log.
-import { duration, esc, hhmm, longDate, shortSha, type Model, type Ticket } from "./model.js";
+import { duration, esc, hhmm, keyLinker, longDate, shortSha, type Model, type Ticket } from "./model.js";
+
+let K: (key: string) => string = esc;
 
 const STATUS: Record<string, string> = {
   passed: "Classified",
@@ -26,7 +28,7 @@ function classification(m: Model) {
         const gap = classified ? (t.ms === fastest ? "—" : `+${duration(t.ms - fastest)}`) : CODE[t.outcome];
         return `<tr class="${t.outcome}">
           <td class="n">${classified ? ++pos : ""}</td>
-          <td class="mono"><a href="${esc(t.url)}">${esc(t.key)}</a></td>
+          <td class="mono">${K(t.key)}</td>
           <td class="drv">${esc(t.summary)}</td>
           <td class="mono">${t.pr ? `<a href="${esc(t.pr.url)}">#${t.pr.number}</a>` : "—"}</td>
           <td class="n mono">${t.scenarios.length || "—"}</td>
@@ -44,9 +46,9 @@ function decision(n: number, b: Model["bugs"][number], t: Ticket) {
   const regression = b.verdict === "regression";
   const row = (k: string, v: string) => `<tr><th>${k}</th><td>${v}</td></tr>`;
   return `<article class="decision">
-    <header><span>Decision ${String(n).padStart(2, "0")}</span><a class="mono" href="${esc(b.url)}">${esc(b.key)} ↗</a></header>
+    <header><span>Decision ${String(n).padStart(2, "0")}</span><span class="mono">${K(b.key)}</span></header>
     <table class="doc">
-      ${row("No / Ticket", `<span class="mono">${esc(t.key)}</span> · ${esc(t.summary)}`)}
+      ${row("No / Ticket", `<span class="mono">${K(t.key)}</span> · ${esc(t.summary)}`)}
       ${row("Competitor", t.pr ? `<a href="${esc(t.pr.url)}">PR #${t.pr.number}</a>` : "—")}
       ${row("Time", `<span class="mono">${hhmm(b.at)}</span>`)}
       ${row("Fact", esc(b.title))}
@@ -56,7 +58,7 @@ function decision(n: number, b: Model["bugs"][number], t: Ticket) {
           ? `Regression. Passes on staging (<span class="mono">${shortSha(b.shas?.base)}</span>), fails on QA (<span class="mono">${shortSha(b.shas?.head)}</span>). Reproduced on a clean rerun.`
           : `Pre-existing defect. Fails on staging and on QA alike; not attributed to this PR.`,
       )}
-      ${row("Decision", regression ? `Ticket returned to In Progress. ${b.created ? "Bug filed" : "Existing bug updated"}: <a class="mono" href="${esc(b.url)}">${esc(b.key)}</a>, severity ${esc(b.severity)}.` : `Bug <a class="mono" href="${esc(b.url)}">${esc(b.key)}</a> filed for the team; no penalty for this ticket.`)}
+      ${row("Decision", regression ? `Ticket returned to In Progress. ${b.created ? "Bug filed" : "Existing bug updated"}: <span class="mono">${K(b.key)}</span>, severity ${esc(b.severity)}.` : `Bug <span class="mono">${K(b.key)}</span> filed for the team; no penalty for this ticket.`)}
       ${b.impact ? row("Reason", esc(b.impact)) : ""}
       ${b.cause ? row("Suspected cause", esc(b.cause)) : ""}
       ${b.steps.length ? row("Reproduction", `<ol>${b.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`) : ""}
@@ -76,7 +78,7 @@ function technical(m: Model) {
       .map((t) => {
         const s = t.sonar!;
         const findings = [...s.failedConditions.map((c: any) => `${c.metric} ${c.actual} (limit ${c.threshold})`), ...s.issues.map((i: any) => `${i.severity.toLowerCase()} ${i.type.toLowerCase().replace("_", " ")}: ${i.message} — ${i.where}`)];
-        return `<tr class="${s.status === "ERROR" ? "failed" : ""}"><td class="mono">${esc(t.key)}</td><td class="mono">${t.pr ? `#${t.pr.number}` : ""}</td>
+        return `<tr class="${s.status === "ERROR" ? "failed" : ""}"><td class="mono">${K(t.key)}</td><td class="mono">${t.pr ? `#${t.pr.number}` : ""}</td>
           <td class="st"><a href="${esc(s.url)}">${gate[s.status] ?? s.status}</a></td>
           <td>${findings.length ? `<ul>${findings.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : "None"}</td></tr>`;
       })
@@ -88,7 +90,7 @@ function parcFerme(m: Model) {
   return `<section><h2>Parc fermé <small>Regression suite changes by Tirion</small></h2><table class="cls"><tbody>
     ${m.suite
       .map(
-        (s) => `<tr><td class="mono">${esc(s.ticket)}</td><td>${s.scenarios?.length ? s.scenarios.map((id) => `<span class="mono">${esc(id)}</span>`).join("<br>") : esc(s.reason ?? "")}</td>
+        (s) => `<tr><td class="mono">${K(s.ticket)}</td><td>${s.scenarios?.length ? s.scenarios.map((id) => `<span class="mono">${esc(id)}</span>`).join("<br>") : esc(s.reason ?? "")}</td>
         <td class="st">${s.status === "published" ? `<a href="${esc(s.pr)}">Approved · PR opened</a>` : s.status === "validated" ? "Approved · passes on QA" : "Not approved"}</td></tr>`,
       )
       .join("")}</tbody></table></section>`;
@@ -115,6 +117,7 @@ function standings(m: Model) {
 }
 
 export function renderF1(m: Model) {
+  K = keyLinker(m);
   const raceMs = new Date(m.finished).getTime() - new Date(m.started).getTime();
   const classified = m.tickets.filter((t) => t.outcome === "passed").length;
   const decisions = m.tickets.flatMap((t) => t.bugs.map((b) => [b, t] as const));
@@ -127,6 +130,7 @@ export function renderF1(m: Model) {
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Titillium Web",system-ui,sans-serif}
 main{max-width:1040px;margin:0 auto;padding:56px 40px 80px}
 a{color:inherit;text-decoration-color:var(--rule);text-underline-offset:3px}a:hover{text-decoration-color:var(--red)}
+a.key{text-decoration:underline;text-decoration-color:currentColor;text-decoration-thickness:1px;white-space:nowrap}
 .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em}
 .mast{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid var(--ink);padding-bottom:14px}
 .brand{display:flex;gap:12px;align-items:center;font-weight:700;letter-spacing:.18em;font-size:13px}

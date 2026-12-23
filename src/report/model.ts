@@ -20,7 +20,8 @@ export type Bug = {
   cause?: string;
   steps: string[];
   failure?: { step: number; message: string; expected?: unknown; actual?: unknown };
-  screenshot?: string; // data: URI
+  screenshot?: string; // data: URI, QA at the failing step
+  baseScreenshot?: string; // data: URI, staging at the same step
   shas?: { base: string; head: string };
   at: string; // when the lap that found it finished
 };
@@ -51,6 +52,7 @@ export type Model = {
   bugs: Bug[];
   suite: { ticket: string; status: string; scenarios: string[]; branch?: string; pr?: string; reason?: string }[];
   history: { date: string; tested: number; done: number; bugs: number }[];
+  resumes: string[]; // times the night was restarted after an interruption
 };
 
 const read = (path: string) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined);
@@ -87,6 +89,9 @@ export function buildModel(night: any, nightDir: string): Model {
         steps: c.steps ?? [],
         failure: c.failure,
         screenshot: dataUri(c.screenshot),
+        baseScreenshot: dataUri(
+          results?.results?.base?.find((r: any) => r.id === b.scenario)?.steps?.[(c.failure?.step ?? 1) - 1]?.screenshot,
+        ),
         shas: results?.shas,
         at: finishedAt,
       };
@@ -133,6 +138,7 @@ export function buildModel(night: any, nightDir: string): Model {
     bugs: tickets.flatMap((t) => t.bugs),
     suite: night.suite ?? [],
     history,
+    resumes: night.resumes ?? [],
   };
 }
 
@@ -152,5 +158,17 @@ export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", {
 
 export const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+/** A Jira key as a link: underlined, the title on hover, opens the issue. */
+export const jiraLink = (key: string, url: string, title?: string) =>
+  `<a class="key" href="${esc(url)}" title="${esc(title ? `${key}: ${title}` : key)}" target="_blank" rel="noopener">${esc(key)}</a>`;
+
+/** Link for any key in the night (ticket or bug), looked up by key. */
+export function keyLinker(m: { tickets: { key: string; url: string; summary: string }[]; bugs: { key: string; url: string; title: string }[] }) {
+  const all = new Map<string, [string, string]>();
+  for (const t of m.tickets) all.set(t.key, [t.url, t.summary]);
+  for (const b of m.bugs) all.set(b.key, [b.url, b.title]);
+  return (key: string) => (all.has(key) ? jiraLink(key, ...all.get(key)!) : esc(key));
+}
 
 export const shortSha = (s?: string) => (s ?? "").slice(0, 7);
