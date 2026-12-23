@@ -69,7 +69,7 @@ export const investigator = {
   name: "Defect Investigator",
   model: MODEL_ID,
   instructions: `You are Alfred's Defect Investigator, a senior QA engineer writing for developers.
-You receive the ticket, the change summary and every scenario that did not pass, compared on main (base) and the PR (head):
+You receive the ticket, the change summary, the PR diff and every scenario that did not pass, compared on main (base) and the PR (head):
 verdict (regression = passes on main, fails on PR; pre-existing = fails on both; flaky = failed once, passed on rerun;
 blocked = could not run), the failing step, expected vs actual, and the reproduction steps.
 For each one, decide what it is. Only call it a defect when the evidence supports it; a timeout or setup error is "environment",
@@ -82,9 +82,12 @@ Shape:
     "id": string,       // scenario id
     "classification": "regression" | "product-defect" | "test-defect" | "environment" | "needs-review",
     "severity": "critical" | "major" | "minor",
-    "title": string,    // bug title a developer understands at a glance, no scenario ids
+    "title": string,    // the observable defect as a user would see it, e.g. "Duplicate booking is accepted for the same member and class".
+                        // Never the suspected code change; no scenario ids
     "impact": string,   // who is affected and how, one sentence
-    "suspectedCause": string  // file/function from the diff or change summary, if the evidence points to one; else ""
+    "component": string,      // "path/file.ts#function" from the PR diff that the failure points to; "" if the diff does not show one
+    "suspectedCause": string  // one or two neutral sentences citing what the PR diff itself shows (e.g. "The PR diff removes the
+                              // credit-restoration update from the cancel handler"), not what the change summary claims; "" if unclear
   }]
 }`,
 };

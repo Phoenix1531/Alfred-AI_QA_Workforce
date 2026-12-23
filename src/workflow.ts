@@ -161,6 +161,7 @@ export function buildWorkflow(job: Job) {
         JSON.stringify({
           ticket: job.ticket,
           change: changeContext.summary,
+          diff: JSON.parse(readFileSync(join(job.runDir, "intake.json"), "utf8")).diff.slice(0, 8_000), // evidence for the likely cause
           notPassing: comparison.filter((c) => c.verdict !== "ok"),
         }),
       ); // drop undefined fields: tool output must be JSON

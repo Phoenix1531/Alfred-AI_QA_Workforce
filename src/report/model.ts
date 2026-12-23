@@ -1,4 +1,5 @@
 // One night as plain data for the report themes: tickets, bugs with their evidence, Sonar gates, Tirion's tests.
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -18,6 +19,10 @@ export type Bug = {
   severity: string;
   impact?: string;
   cause?: string;
+  component?: string; // "path#function" the failure points to
+  // high: reproduced regression and the PR diff touches the named file; medium: reproduced, file not confirmed; low otherwise
+  confidence: "high" | "medium" | "low";
+  evidence?: { file: string; url: string; lines: string; added: number; removed: number };
   steps: string[];
   failure?: { step: number; message: string; expected?: unknown; actual?: unknown };
   screenshot?: string; // data: URI, QA at the failing step
@@ -38,6 +43,9 @@ export type Ticket = {
   change?: string;
   scenarios: Scenario[];
   bugs: Bug[];
+  features: string[]; // product areas the change touches (from the Change Analyst, checked against the product profile)
+  rules: string[];
+  gaps: { criterion: string; proposedScenario?: string }[]; // acceptance criteria no existing scenario covers
   sonar?: { status: string; url: string; issues: any[]; failedConditions: any[] } | null;
   omegaRun?: string;
   error?: string;
@@ -55,6 +63,24 @@ export type Model = {
   resumes: string[]; // times the night was restarted after an interruption
 };
 
+type DiffFile = { file: string; added: number; removed: number; oldStart?: number; oldLen?: number; newStart?: number };
+
+/** Files in a unified diff with +/- counts and the first hunk's position. */
+function diffFiles(diff = ""): DiffFile[] {
+  const files: DiffFile[] = [];
+  for (const line of diff.split("\n")) {
+    const head = line.match(/^diff --git a\/(\S+)/);
+    if (head) files.push({ file: head[1], added: 0, removed: 0 });
+    const f = files.at(-1);
+    if (!f) continue;
+    const hunk = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)/);
+    if (hunk && f.oldStart === undefined) Object.assign(f, { oldStart: +hunk[1], oldLen: +(hunk[2] ?? 1), newStart: +hunk[3] });
+    else if (line.startsWith("+") && !line.startsWith("+++")) f.added++;
+    else if (line.startsWith("-") && !line.startsWith("---")) f.removed++;
+  }
+  return files;
+}
+
 const read = (path: string) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined);
 const dataUri = (path?: string) =>
   path && existsSync(path) ? `data:image/png;base64,${readFileSync(path).toString("base64")}` : undefined;
@@ -67,6 +93,8 @@ export function buildModel(night: any, nightDir: string): Model {
     const results = read(join(dir, "results.json"));
     const plan = read(join(dir, "plan.json"));
     const investigation = read(join(dir, "investigation.json")) ?? l.investigation ?? {};
+    const change = read(join(dir, "change-context.json")) ?? {};
+    const files = diffFiles(read(join(dir, "intake.json"))?.diff);
     const full = new Map<string, any>((results?.comparison ?? []).map((c: any) => [c.id, c]));
     const reason = (id: string) => plan?.selected?.find((s: any) => s.id === id)?.reason;
     const finishedAt = new Date(clock).toISOString();
@@ -74,6 +102,10 @@ export function buildModel(night: any, nightDir: string): Model {
     const bugs: Bug[] = (l.bugs ?? []).map((b: any) => {
       const c = full.get(b.scenario) ?? {};
       const f = investigation.findings?.find((x: any) => x.id === b.scenario) ?? {};
+      // The component the failure points to: the Investigator's, else the Change Analyst's first changed component.
+      const component: string | undefined = f.component || change.changedComponents?.[0];
+      const touched = files.find((d) => component?.split("#")[0] === d.file) ?? (files.length === 1 ? files[0] : undefined);
+      const reproduced = b.verdict === "regression";
       return {
         key: b.key,
         url: `${site}/browse/${b.key}`,
@@ -86,6 +118,19 @@ export function buildModel(night: any, nightDir: string): Model {
         severity: b.severity ?? f.severity ?? "major",
         impact: f.impact,
         cause: f.suspectedCause,
+        component,
+        confidence: reproduced && touched ? "high" : reproduced ? "medium" : "low",
+        evidence:
+          touched && l.pr
+            ? {
+                file: touched.file,
+                // GitHub anchors a file in "Files changed" by the SHA-256 of its path; L<n> is a line on the old side.
+                url: `${l.pr.url}/files#diff-${createHash("sha256").update(touched.file).digest("hex")}${touched.oldStart ? `L${touched.oldStart}` : ""}`,
+                lines: touched.oldStart ? `${touched.oldStart}–${touched.oldStart + Math.max((touched.oldLen ?? 1) - 1, 0)}` : "",
+                added: touched.added,
+                removed: touched.removed,
+              }
+            : undefined,
         steps: c.steps ?? [],
         failure: c.failure,
         screenshot: dataUri(c.screenshot),
@@ -105,7 +150,10 @@ export function buildModel(night: any, nightDir: string): Model {
       started: !["no-pr", "not-deployed"].includes(l.outcome),
       ms: l.ms ?? 0,
       finishedAt,
-      change: investigation.summary ?? read(join(dir, "change-context.json"))?.summary,
+      change: investigation.summary ?? change.summary,
+      features: change.affectedFeatures ?? [],
+      rules: change.affectedRules ?? [],
+      gaps: plan?.gaps ?? [],
       scenarios: (l.comparison ?? []).map((c: any) => ({ ...c, reason: reason(c.id) })),
       bugs,
       sonar: l.sonar ?? read(join(dir, "sonar.json")),

@@ -26,23 +26,77 @@ const CREST = `<svg class="crest" viewBox="0 0 120 48" aria-hidden="true"><path 
 
 const dot = (cls: string) => `<i class="dot ${cls}" aria-hidden="true"></i>`;
 
-function attention(m: Model) {
-  const items: string[] = [];
-  for (const b of m.bugs.filter((b) => b.verdict === "regression"))
-    items.push(`${K(b.key)} <span class="sev">${esc(b.severity)}</span> ${esc(b.title)} <span class="muted">— from ${K(b.ticket)}${b.pr ? `, PR #${b.pr}` : ""}</span>`);
-  for (const b of m.bugs.filter((b) => b.verdict !== "regression"))
-    items.push(`${K(b.key)} ${esc(b.title)} <span class="muted">— already broken on main</span>`);
+const human = (ms: number) => {
+  const t = Math.round(ms / 1000);
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return h ? `${h}h ${m}m` : `${m}m ${String(sec).padStart(2, "0")}s`;
+};
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const area = (id: string) => id.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+function summary(m: Model) {
+  const tested = m.tickets.filter((t) => t.started);
+  const scenarios = tested.flatMap((t) => t.scenarios);
+  const okScenarios = scenarios.filter((s) => s.verdict === "ok").length;
+  const regressions = m.bugs.filter((b) => b.verdict === "regression");
+  const n = (o: string) => m.tickets.filter((t) => t.outcome === o).length;
+  const review = n("needs-review") + n("error");
+  const sonarFailed = m.tickets.filter((t) => t.sonar?.status === "ERROR");
+  const action = regressions.length + review + sonarFailed.length + (m.tickets.length - tested.length) > 0;
+  const hour = new Date(m.finished).getHours();
+  const greeting = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
+  const headline = regressions.length
+    ? `${plural(regressions.length, "regression")} caught.`
+    : n("failed")
+      ? `${plural(n("failed"), "ticket")} failed.`
+      : review
+        ? `${plural(review, "ticket")} need${review === 1 ? "s" : ""} review.`
+        : tested.length
+          ? "Everything passed."
+          : "Nothing was tested.";
+  const parts = [`${n("passed")} passed`];
+  if (n("failed")) parts.push(`${n("failed")} ${regressions.length ? "introduced regressions" : "failed"}`);
+  if (review) parts.push(`${review} need${review === 1 ? "s" : ""} review`);
+  const waiting = [
+    n("no-pr") ? `${plural(n("no-pr"), "ticket")} ${n("no-pr") === 1 ? "is" : "are"} awaiting a PR` : "",
+    n("not-deployed") ? `${plural(n("not-deployed"), "ticket")} ${n("not-deployed") === 1 ? "is" : "are"} not deployed to QA` : "",
+  ].filter(Boolean);
+  const sentence = `${tested.length === 1 ? "One change was" : `${tested.length} changes were`} verified against staging: ${parts.join(", ")}.${waiting.length ? ` ${waiting.join(" and ").replace(/^./, (c) => c.toUpperCase())}.` : ""}`;
+  const stats: [string, string, string][] = [
+    [`${tested.length}/${m.tickets.length}`, "Tickets tested", "Jira tickets in Ready for QA"],
+    [`${okScenarios}/${scenarios.length}`, "Test scenarios passed", "individual browser scenarios on QA"],
+    [String(regressions.length), "Verified regressions", "reproduced on a clean rerun"],
+    [human(new Date(m.finished).getTime() - new Date(m.started).getTime()), "Total QA runtime", `${hhmm(m.started)} – ${hhmm(m.finished)}`],
+  ];
+  const others: string[] = [];
+  for (const b of m.bugs.filter((b) => b.verdict !== "regression")) others.push(`${K(b.key)} ${esc(b.title)} — already broken on main`);
+  for (const t of sonarFailed) others.push(`${K(t.key)} PR #${t.pr?.number} fails the SonarQube quality gate`);
   for (const t of m.tickets) {
-    if (t.sonar?.status === "ERROR") items.push(`${K(t.key)} PR #${t.pr?.number} fails the SonarQube quality gate`);
     if (t.outcome === "needs-review")
-      items.push(`${K(t.key)} needs a human review: ${esc(t.scenarios.filter((s) => s.verdict !== "ok").map((s) => `${s.id} ${VERDICT[s.verdict] ?? s.verdict}`).join(", ") || "unclear result")}`);
-    if (t.outcome === "error") items.push(`${K(t.key)} could not be tested: ${esc(t.error ?? "run error")}`);
-    if (t.outcome === "no-pr") items.push(`${K(t.key)} has no linked pull request`);
-    if (t.outcome === "not-deployed") items.push(`${K(t.key)} PR #${t.pr?.number} is not deployed to QA yet`);
+      others.push(`${K(t.key)} needs a human review: ${esc(t.scenarios.filter((s) => s.verdict !== "ok").map((s) => `${s.id} ${VERDICT[s.verdict] ?? s.verdict}`).join(", ") || "unclear result")}`);
+    if (t.outcome === "error") others.push(`${K(t.key)} could not be tested: ${esc(t.error ?? "run error")}`);
+    if (t.outcome === "no-pr") others.push(`${K(t.key)} has no linked pull request`);
+    if (t.outcome === "not-deployed") others.push(`${K(t.key)} PR #${t.pr?.number} is not deployed to QA yet`);
   }
-  return `<section id="attention"><h2>Needs attention</h2>${
-    items.length ? `<ol class="attn">${items.map((i) => `<li>${i}</li>`).join("")}</ol>` : `<p class="muted">Nothing needs attention.</p>`
-  }</section>`;
+  return `<section id="summary" class="summary">
+    <p class="greet">${greeting}</p>
+    <p class="brief">Your ${esc(m.target === "flexfit" ? "FlexFit" : String(m.target))} QA briefing · ${esc(longDate(m.started))}</p>
+    <p class="status ${action ? "act" : "clear"}">${action ? "Action required" : "All clear"}</p>
+    <h1>${headline}</h1>
+    <p class="lede">${sentence}</p>
+    <div class="metrics">${stats.map(([v, k, hint]) => `<div><strong>${v}</strong><span>${k}</span><small>${esc(hint)}</small></div>`).join("")}</div>
+    ${
+      regressions.length
+        ? `<h2>Your attention is needed</h2><div class="cards">${regressions
+            .map(
+              (b) => `<a class="card" href="#${esc(b.key)}"><span class="sev">${esc(b.severity)}</span><strong>${esc(b.title)}</strong>
+                <span class="keys mono">${esc(b.key)} · ${esc(b.ticket)}${b.pr ? ` · PR #${b.pr}` : ""}</span></a>`,
+            )
+            .join("")}</div>`
+        : ""
+    }
+    ${others.length ? `<ul class="also">${others.map((o) => `<li>${o}</li>`).join("")}</ul>` : ""}
+  </section>`;
 }
 
 function tickets(m: Model) {
@@ -73,7 +127,11 @@ function bug(b: Model["bugs"][number]) {
     <div class="cols">
       <div>${b.steps.length ? `<h4>Steps to reproduce</h4><ol>${b.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}</div>
       <div>${b.failure ? `<h4>Expected vs actual</h4><dl class="ev"><dt>Step ${b.failure.step}</dt><dd>${esc(b.failure.message)}</dd><dt>Expected</dt><dd class="mono">${esc(JSON.stringify(b.failure.expected))}</dd><dt>Actual</dt><dd class="mono bad-t">${esc(JSON.stringify(b.failure.actual))}</dd></dl>` : ""}
-      ${b.cause ? `<h4>Suspected cause</h4><p>${esc(b.cause)}</p>` : ""}</div>
+      ${b.cause || b.component ? `<h4>Likely cause <span class="conf ${b.confidence}">${b.confidence} confidence</span></h4>
+        ${b.component ? `<p><code>${esc(b.component)}</code></p>` : ""}${b.cause ? `<p>${esc(b.cause)}</p>` : ""}
+        <p class="evid">${regression ? "Reproduces on QA on a clean rerun and passes on staging." : "Fails on staging and QA alike."}${
+          b.evidence ? ` The PR changes <a href="${esc(b.evidence.url)}" target="_blank" rel="noopener"><code>${esc(b.evidence.file)}</code>${b.evidence.lines ? `, lines ${b.evidence.lines}` : ""}</a> (−${b.evidence.removed} +${b.evidence.added}).` : ""
+        }</p>` : ""}</div>
     </div>
     ${b.screenshot ? `<div class="shots">${shot(b.baseScreenshot, `Staging · step ${b.failure?.step ?? ""}`)}${shot(b.screenshot, `QA · step ${b.failure?.step ?? ""}`)}</div>` : ""}
   </article>`;
@@ -106,6 +164,22 @@ function suite(m: Model) {
       .join("")}</tbody></table></section>`;
 }
 
+function knowledge(m: Model) {
+  const tested = m.tickets.filter((t) => t.started);
+  const reused = new Set(tested.flatMap((t) => t.scenarios.map((s) => s.id)));
+  const added = m.suite.filter((s) => s.status === "validated" || s.status === "published").flatMap((s) => s.scenarios ?? []);
+  const areas = tested.filter((t) => t.features.length);
+  const gaps = tested.flatMap((t) => t.gaps.map((g) => ({ ...g, ticket: t.key })));
+  const metric = (v: number, k: string) => `<div><strong>${v}</strong><span>${k}</span></div>`;
+  return `<section id="knowledge"><h2>Knowledge and regression suite <small>what this run adds to Alfred's product memory</small></h2>
+    <div class="metrics small">${metric(added.length, "Regression scenarios added")}${metric(reused.size, "Existing scenarios reused")}${metric(new Set(areas.flatMap((t) => t.features)).size, "Product areas exercised")}${metric(gaps.length, "Coverage gaps recorded")}</div>
+    ${areas.length ? `<h4>Product areas exercised</h4><ul class="plainlist">${areas.map((t) => `<li>${K(t.key)} ${t.features.map((f) => esc(area(f))).join(", ")}${t.rules.length ? ` <span class="muted">→ ${t.rules.map((r) => esc(area(r))).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : ""}
+    ${added.length ? `<h4>Scenarios added</h4><ul class="plainlist">${added.map((id) => `<li class="mono">${esc(id)}</li>`).join("")}</ul>` : ""}
+    ${gaps.length ? `<h4>Coverage gaps recorded</h4><ul class="plainlist">${gaps.slice(0, 8).map((g) => `<li>${K(g.ticket)} ${esc(g.criterion)}</li>`).join("")}${gaps.length > 8 ? `<li class="muted">and ${gaps.length - 8} more</li>` : ""}</ul>` : ""}
+    <p class="note">Scenarios count as added only after they pass on QA. Gaps are acceptance criteria no existing scenario covers; they feed the next suite update.</p>
+  </section>`;
+}
+
 function details(m: Model) {
   const shas = m.bugs[0]?.shas;
   return `<section id="details"><h2>Run details</h2><dl class="kv">
@@ -119,15 +193,6 @@ function details(m: Model) {
 
 export function renderAlfred(m: Model) {
   K = keyLinker(m);
-  const count = (o: string) => m.tickets.filter((t) => t.outcome === o).length;
-  const tested = m.tickets.filter((t) => t.started).length;
-  const stats: [string, number, string][] = [
-    ["Tested", tested, ""],
-    ["Passed", count("passed"), "ok"],
-    ["Failed", count("failed"), count("failed") ? "bad" : ""],
-    ["Bugs filed", m.bugs.filter((b) => b.created).length, ""],
-    ["Not tested", m.tickets.length - tested, ""],
-  ];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alfred · Nightly QA report · ${esc(longDate(m.started))}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -217,6 +282,34 @@ dialog.lb header{display:flex;justify-content:space-between;align-items:center;p
 dialog.lb button{background:none;border:1px solid var(--line-2);color:var(--text);border-radius:6px;padding:3px 10px;cursor:pointer;font:inherit}
 dialog.lb .body{overflow:auto;max-height:calc(92vh - 46px)}
 dialog.lb img{width:100%;display:block}
+.summary{margin-bottom:52px}
+.greet{font:italic 500 22px "Cormorant Garamond",serif;color:var(--gold);margin:0}
+.brief{color:var(--muted);margin:2px 0 22px;font-size:14px}
+.status{display:inline-block;font:600 11px Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:4px 10px;border-radius:5px;margin:0 0 12px}
+.status.act{color:var(--bad);background:rgba(224,117,99,.1);border:1px solid rgba(224,117,99,.35)}
+.status.clear{color:var(--ok);background:rgba(125,179,142,.1);border:1px solid rgba(125,179,142,.35)}
+.summary h1{font:500 40px/1.1 "Cormorant Garamond",serif;margin:0 0 10px}
+.lede{color:var(--soft);font-size:16px;max-width:720px;margin:0 0 26px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:30px}
+.metrics div{background:var(--surface);padding:16px 18px}
+.metrics strong{display:block;font:500 28px "IBM Plex Mono",monospace;color:var(--text)}
+.metrics span{display:block;font-size:13px;color:var(--soft);margin-top:2px}
+.metrics small{display:block;font-size:12px;color:var(--muted)}
+.metrics.small strong{font-size:22px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;gap:6px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-decoration:none}
+.card:hover{border-color:rgba(201,167,94,.5);color:var(--text)}
+.card .sev{margin:0}.card strong{font-weight:500;font-size:16px;line-height:1.35}.card .keys{color:var(--muted);font-size:12px}
+.also{list-style:none;padding:0;margin:16px 0 0;font-size:14px;color:var(--soft)}
+.also li{padding:8px 0;border-top:1px solid var(--line)}
+.conf{font:500 10px Inter,sans-serif;letter-spacing:.08em;margin-left:6px;padding:1px 6px;border-radius:4px;border:1px solid var(--line-2);color:var(--soft)}
+.conf.high{color:var(--ok);border-color:rgba(125,179,142,.4)}.conf.medium{color:var(--warn);border-color:rgba(217,171,79,.4)}
+code{font:12.5px "IBM Plex Mono",monospace;background:var(--raise);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--text)}
+.evid{font-size:13px;color:var(--muted)!important}
+.plainlist{list-style:none;padding:0;margin:0 0 6px;font-size:14px}
+.plainlist li{padding:7px 0;border-top:1px solid var(--line)}
+#knowledge h4{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:20px 0 6px}
+.note{font-size:12px;color:var(--muted);margin-top:14px}
 .kv{display:grid;grid-template-columns:120px 1fr;gap:8px 16px;margin:0;font-size:14px}
 .kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word}
 .sign{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
@@ -227,6 +320,8 @@ dialog.lb img{width:100%;display:block}
   aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:24px 16px}
   main{padding:28px 16px 56px}
   .cols,.shots{grid-template-columns:1fr}
+  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .summary h1{font-size:32px}
   #tickets .grid th:nth-child(2),#tickets .grid td:nth-child(2){min-width:160px}
 }
 </style></head><body><div class="layout">
@@ -235,18 +330,18 @@ dialog.lb img{width:100%;display:block}
   <div class="brand">ALFRED</div>
   <div class="title">Nightly QA report</div>
   <p class="when">${esc(longDate(m.started))}<br>${hhmm(m.started)} – ${hhmm(m.finished)} · ${esc(String(m.target))}</p>
-  <div class="stats">${stats.map(([k, v, c]) => `<div class="${c}"><span>${k}</span><strong>${v}</strong></div>`).join("")}</div>
   <nav class="nav"><h5>Tickets</h5>${[...m.tickets]
     .sort((a, b) => ORDER.indexOf(a.outcome) - ORDER.indexOf(b.outcome))
     .map((t) => `<a href="${t.bugs[0] ? `#${esc(t.bugs[0].key)}` : "#tickets"}" title="${esc(`${t.key}: ${t.summary}`)}">${dot(RESULT[t.outcome]?.cls ?? "off")}<b>${esc(t.key)}</b><span>${esc(t.summary)}</span></a>`)
     .join("")}</nav>
 </aside>
 <main>
-${attention(m)}
+${summary(m)}
 ${tickets(m)}
 ${m.bugs.length ? `<section id="bugs"><h2>Bugs <small>${m.bugs.length} found in this run</small></h2>${m.bugs.map(bug).join("")}</section>` : ""}
 ${quality(m)}
 ${suite(m)}
+${knowledge(m)}
 ${details(m)}
 <dialog class="lb" id="lb"><header><span id="lb-title"></span><button type="button" onclick="this.closest('dialog').close()">Close</button></header><div class="body"><img id="lb-img" alt=""></div></dialog>
 <script>
