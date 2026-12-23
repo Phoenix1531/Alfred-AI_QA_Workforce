@@ -10,7 +10,9 @@
 </p>
 
 <p align="center">
+  <a href="https://www.loom.com/share/69b3f63e9a3b4b04b53a74f77926af78"><b>Demo video</b></a> ·
   <a href="https://phoenix1531.github.io/Alfred-AI_QA_Workforce/"><b>Website</b></a> ·
+  <a href="https://phoenix1531.github.io/Alfred-AI_QA_Workforce/report/"><b>Morning report</b></a> ·
   <a href="#see-it-work">See it work</a> ·
   <a href="#how-a-night-works">How a night works</a> ·
   <a href="#run-alfred">Run Alfred</a>
@@ -23,6 +25,11 @@
   <img alt="Playwright" src="https://img.shields.io/badge/browser-Playwright-C9A75E?style=flat-square&labelColor=0B0D10">
   <img alt="Jira" src="https://img.shields.io/badge/works_in-Jira-C9A75E?style=flat-square&labelColor=0B0D10">
   <a href="https://sonarcloud.io/summary/new_code?id=Phoenix1531_Alfred-AI_QA_Workforce"><img alt="Quality Gate" src="https://sonarcloud.io/api/project_badges/measure?project=Phoenix1531_Alfred-AI_QA_Workforce&metric=alert_status"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.loom.com/share/69b3f63e9a3b4b04b53a74f77926af78"><img src="docs/assets/demo-thumb.jpg" width="720" alt="Watch the 3-minute Alfred demo"></a><br>
+  <sub>▶ Watch the 3-minute demo: a night on duty, a pulled plug, and the morning report</sub>
 </p>
 
 ---
