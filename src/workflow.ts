@@ -1,6 +1,6 @@
 // Alfred's QA job for one ticket as an Omega workflow:
 // intake → Change Analyst → plan context → QA Planner → execute (base vs head, rerun failures)
-// → Investigator → Jira report (bugs + transition).
+// → SonarQube gate → Investigator → Jira report (bugs + transition).
 import { execSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +18,7 @@ import {
 } from "@future-agi/omega-core";
 import { changeAnalyst, investigator, model, parseJsonAnswer, qaPlanner } from "./agents/index.js";
 import * as jira from "./integrations/jira.js";
+import { prGate, type SonarGate } from "./integrations/sonar.js";
 import { stepText, type Project } from "./qa/actions.js";
 import { startPreview } from "./qa/env.js";
 import { runScenario, type Scenario, type ScenarioResult } from "./qa/runner.js";
@@ -50,6 +51,15 @@ export function verdict(base: ScenarioResult["status"] | undefined, head: Scenar
   if (head === "FAIL" && base === "FAIL") return "pre-existing";
   if (head === "BLOCKED") return "blocked";
   return "needs-review";
+}
+
+function sonarText(g: SonarGate) {
+  const head = { OK: "✅ SonarQube quality gate passed", ERROR: "❌ SonarQube quality gate FAILED", PENDING: "⏳ SonarQube has not analysed the latest PR commit yet", NONE: "➖ No SonarQube analysis for this PR" }[g.status];
+  return [
+    `${head}: ${g.url}`,
+    ...g.failedConditions.map((c) => `• ${c.metric}: ${c.actual} (limit ${c.threshold})`),
+    ...g.issues.map((i) => `• [${i.severity} ${i.type}] ${i.message} — ${i.where}`),
+  ].join("\n");
 }
 
 export function buildWorkflow(job: Job) {
@@ -153,18 +163,31 @@ export function buildWorkflow(job: Job) {
     },
   });
 
+  const sonarGate = tool({
+    name: "sonar_gate",
+    description: "Reads the PR's SonarQube quality gate and new issues, and adds them to what the Investigator sees.",
+    inputSchema: anyObject,
+    execute: async (prev: any) => {
+      const { shas } = JSON.parse(readFileSync(join(job.runDir, "results.json"), "utf8"));
+      const sonar = job.pr ? await prGate(job.project.sonar, job.pr.number, shas.head) : null;
+      save(job, "sonar.json", sonar);
+      return JSON.parse(JSON.stringify({ ...prev, sonar }));
+    },
+  });
+
   const jiraReport = tool({
     name: "jira_report",
     description: "Files confirmed bugs in Jira, comments the results on the ticket and moves it to Done or back to In Progress.",
     inputSchema: anyObject,
     execute: async (answer: any) => {
       const { shas, comparison } = JSON.parse(readFileSync(join(job.runDir, "results.json"), "utf8"));
+      const sonar = JSON.parse(readFileSync(join(job.runDir, "sonar.json"), "utf8"));
       const investigation = parseJsonAnswer(answer.content);
       save(job, "investigation.json", investigation);
       const finding = (id: string) => investigation.findings?.find((f: any) => f.id === id);
       const isDefect = (c: any) => ["regression", "product-defect"].includes(finding(c.id)?.classification ?? "regression");
       const bugs: { key: string; created: boolean; scenario: string; verdict: string }[] = [];
-      if (!job.jira) return { outcome: "no-ticket", bugs, comparison, investigation };
+      if (!job.jira) return { outcome: "no-ticket", bugs, comparison, investigation, sonar };
 
       for (const c of comparison.filter((c: any) => (c.verdict === "regression" || c.verdict === "pre-existing") && isDefect(c))) {
         const regression = c.verdict === "regression";
@@ -193,7 +216,8 @@ export function buildWorkflow(job: Job) {
         bugs.push({ ...bug, scenario: c.id, verdict: c.verdict, title: f.title ?? c.title, severity: f.severity ?? "major" } as any);
       }
 
-      const failed = comparison.some((c: any) => c.verdict === "regression" && isDefect(c));
+      // A failing SonarQube quality gate blocks the ticket even when every browser test passed.
+      const failed = comparison.some((c: any) => c.verdict === "regression" && isDefect(c)) || sonar?.status === "ERROR";
       const unsure = comparison.some((c: any) => ["blocked", "needs-review", "flaky"].includes(c.verdict) || (c.verdict === "regression" && !isDefect(c)));
       const outcome = failed ? "failed" : unsure ? "needs-review" : "passed";
       const icon = { ok: "✅", regression: "❌", "pre-existing": "⚠️", flaky: "〰️", blocked: "⛔", "needs-review": "❓" } as Record<string, string>;
@@ -203,12 +227,13 @@ export function buildWorkflow(job: Job) {
         `main ${shas.base.slice(0, 7)} vs PR ${shas.head.slice(0, 7)}`,
         ...comparison.map((c: any) => `${icon[c.verdict]} ${c.id}: ${c.verdict}${c.failure ? ` (${c.failure.message})` : ""}`),
         ...(bugs.length ? ["", "Bugs: " + bugs.map((b) => `${b.key} (${b.verdict})`).join(", ")] : []),
+        ...(sonar ? ["", sonarText(sonar)] : []),
       ].join("\n"));
       if (outcome === "passed") await jira.transition(job.jira.key, "Done");
       if (outcome === "failed") await jira.transition(job.jira.key, "In Progress");
       // needs-review: stays in Ready for QA for a human.
 
-      const report = { ticket: job.jira.key, outcome, bugs, investigation, comparison: comparison.map(({ steps, ...c }: any) => c) };
+      const report = { ticket: job.jira.key, outcome, bugs, investigation, sonar, comparison: comparison.map(({ steps, ...c }: any) => c) };
       save(job, "jira-report.json", report);
       return report;
     },
@@ -224,6 +249,7 @@ export function buildWorkflow(job: Job) {
       toolStep("plan_context", planContext),
       agentStep("qa_planner", qaPlanner),
       toolStep("execute", execute, { config: { timeout: 900_000 } }),
+      toolStep("sonar_gate", sonarGate),
       agentStep("investigator", investigator),
       toolStep("jira_report", jiraReport),
       outputStep("final"),
@@ -234,7 +260,8 @@ export function buildWorkflow(job: Job) {
       workflowEdge("change_analyst", "plan_context"),
       workflowEdge("plan_context", "qa_planner"),
       workflowEdge("qa_planner", "execute"),
-      workflowEdge("execute", "investigator"),
+      workflowEdge("execute", "sonar_gate"),
+      workflowEdge("sonar_gate", "investigator"),
       workflowEdge("investigator", "jira_report"),
       workflowEdge("jira_report", "final"),
     ],

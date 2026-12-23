@@ -4,6 +4,7 @@ export type Project = {
   name: string;
   repo: string;
   github?: string;
+  sonar?: string; // SonarQube project key
   baseUrl: string;
   reset?: string;
   accounts: Record<string, { email: string; password: string }>;

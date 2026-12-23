@@ -1,6 +1,7 @@
 name: FlexFit Studio
 repo: ../../../../flexfit-studio   # relative to this folder
 github: Phoenix1531/flexfit-studio
+sonar: Phoenix1531_flexfit-studio   # SonarQube Cloud project (Automatic Analysis on PRs)
 baseUrl: http://localhost:3100
 reset: pnpm db:seed               # run in repo before each scenario; keeps the dev server's DB handle valid
 accounts:                         # FlexFit's public seed accounts (src/db/seed.ts), test-only
