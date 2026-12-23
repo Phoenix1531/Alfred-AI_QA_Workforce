@@ -34,9 +34,9 @@ export function loadTarget(dir: string) {
   if (process.env.ALFRED_TARGET_URL) project.baseUrl = process.env.ALFRED_TARGET_URL;
   if (process.env.ALFRED_TARGET_REPO) project.repo = process.env.ALFRED_TARGET_REPO;
   const host = new URL(project.baseUrl).hostname;
-  // Safety: Alfred only tests local or explicitly preview/staging hosts.
-  if (!["localhost", "127.0.0.1"].includes(host) && !/(^|\.)(staging|preview)\./.test(host)) {
-    throw new Error(`Refusing to test non-local, non-staging host: ${host}`);
+  // Safety: Alfred only tests local hosts or ones named as a test env (staging.x, flexfit-qa.up.railway.app, ...).
+  if (!["localhost", "127.0.0.1"].includes(host) && !/(^|[.-])(staging|qa|preview)[.-]/.test(host)) {
+    throw new Error(`Refusing to test a host not named as a test environment: ${host}`);
   }
   const scenarios = readdirSync(join(dir, "scenarios"), { recursive: true, encoding: "utf8" })
     .filter((f) => f.endsWith(".yaml"))
