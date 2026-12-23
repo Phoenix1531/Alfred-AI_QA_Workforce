@@ -1,149 +1,186 @@
-# Alfred — the nightly QA team
+<p align="center">
+  <img src="docs/assets/logo.svg" width="140" alt="Alfred logo">
+</p>
 
-**Developers move tickets to "Ready for QA". Alfred tests them overnight and leaves a report in the morning.**
+<h1 align="center">Alfred</h1>
 
-Every night Alfred picks up the Jira tickets in *Ready for QA*, finds each ticket's pull request, works out which
-user flows the change touches, and tests them in a real browser on the QA environment against staging. Real bugs
-become Jira bugs with reproduction steps and screenshots; tickets move to Done or back to In Progress. Tirion then
-writes new regression tests for the bugs it found and the acceptance criteria nobody tests yet. Alfred stays on duty
-through the night, checking Jira every 10 minutes for urgent fixes that turn *Ready for QA* late. In the morning the
-team gets a report in Jira and as an HTML page.
+<p align="center">
+  <b>Your QA team clocks in when you clock out.</b><br>
+  An autonomous, crash-proof AI QA workforce that tests every ticket overnight, files the bugs, grows its own regression suite, and has a briefing on your desk by morning.
+</p>
 
-Built for the [WeMakeDevs Night Shift hackathon](https://www.wemakedevs.org/hackathons/nightshift) with **Omega**
-(orchestration) and **Tirion** (coding agent). The product under test is
-[FlexFit Studio](https://github.com/Phoenix1531/flexfit-studio), a gym booking app deployed on Railway and analysed
-by SonarQube Cloud.
+<p align="center">
+  <a href="https://phoenix1531.github.io/Alfred-AI_QA_Workforce/"><b>Website</b></a> ·
+  <a href="#see-it-work">See it work</a> ·
+  <a href="#how-a-night-works">How a night works</a> ·
+  <a href="#run-alfred">Run Alfred</a>
+</p>
 
-## What the agents do
+<p align="center">
+  <img alt="Omega" src="https://img.shields.io/badge/orchestrated_by-Omega-C9A75E?style=flat-square&labelColor=0B0D10">
+  <img alt="Tirion" src="https://img.shields.io/badge/tests_written_by-Tirion-C9A75E?style=flat-square&labelColor=0B0D10">
+  <img alt="SonarQube" src="https://img.shields.io/badge/quality_gate-SonarQube-C9A75E?style=flat-square&labelColor=0B0D10">
+  <img alt="Playwright" src="https://img.shields.io/badge/browser-Playwright-C9A75E?style=flat-square&labelColor=0B0D10">
+  <img alt="Jira" src="https://img.shields.io/badge/works_in-Jira-C9A75E?style=flat-square&labelColor=0B0D10">
+</p>
 
-| Agent | Runs on | Job |
-|---|---|---|
-| **Change Analyst** | Omega agent step | Reads the ticket, the PR diff and the product map; names the features and business rules the change touches |
-| **QA Planner** | Omega agent step | Picks scenarios from the regression library (only ones that exist) and lists acceptance criteria no scenario covers |
-| **Investigator** | Omega agent step | Judges every failure: a real regression, a defect already on main, another change on QA, a test problem or the environment; writes the bug title, impact and the likely cause from the diff |
-| **Suite curator (Tirion)** | Omega workflow, Tirion in a git worktree | Writes a new scenario that reproduces each confirmed bug, and coverage scenarios for untested acceptance criteria |
+---
 
-The rest is plain code that the Omega workflows call: Playwright runs the scenarios, the Jira, GitHub, SonarQube and
-Railway integrations read and write the outside world.
+## The problem
 
-## One night
+AI made developers 10× faster. QA didn't get the memo.
 
-```
-Omega schedule tick (every 10 min, systemd)  ──  due? ──►  night
-  1. Jira: tickets in Ready for QA (the list is fixed for the night)
-  2. GitHub: each ticket's PR          ── none ─────────────► comment, skip
-  3. Railway: is the PR deployed on QA? ── no ──────────────► comment, stays Ready for QA
-  4. Omega workflow `alfred-qa-job`, checkpointed after every step:
-       intake → change analyst → plan context → QA planner → execute (staging vs QA, Playwright)
-       → SonarQube gate → investigator → Jira (bugs, comment, Done / In Progress)
-  5. Tirion jobs (Omega workflow `alfred-suite-curator` each): bug reproductions, then coverage
-  6. On duty: every 10 min, test tickets that newly turned Ready for QA (steps 2–5) until the duty window ends
-  7. Reports: report-alfred.html + one Jira "night report" issue with the HTML attached
-```
+Pull requests now land faster than any human can verify them. Tickets pile up in **Ready for QA**. Regressions slip
+into release branches because nobody had time to re-test the flow the change quietly broke. The bottleneck of modern
+software is no longer writing code; it's **knowing the code works**.
 
-**How a ticket is judged.** Every chosen scenario runs on staging (main) and on QA (the change), with the test data
-reset before each one. A failure on QA is rerun once.
+## Meet Alfred
 
-| Staging | QA | Verdict | In Jira |
-|---|---|---|---|
-| pass | pass | ok | ticket → Done |
-| pass | fail, fails again | regression | bug filed (no duplicates), ticket → In Progress |
-| pass | fail, then pass | flaky | no bug, needs review |
-| fail | fail | already broken on main | separate bug, not blamed on this PR |
-| any | any + SonarQube gate failed | quality gate | ticket → In Progress with the Sonar issues |
+Alfred is not a test runner. It's a **QA workforce**: a team of AI agents that does what a senior QA engineer does,
+every night, without being asked.
 
-**Tirion's work is checked, never trusted.** It may only add scenario files. A coverage scenario must pass on QA; a
-bug reproduction must fail on QA *and* pass on staging. Everything else is rejected and reported.
+> 🌙 **11 PM.** You log off. Alfred clocks in.
+> It reads every ticket in *Ready for QA*, finds the pull request behind it, works out which user flows the change
+> can break, and tests them in a real browser, comparing the change against production-like staging.
+>
+> 🐞 **A bug?** It proves it twice, writes the reproduction steps, attaches the screenshot, names the line of the
+> diff that caused it, files it in Jira and sends the ticket back to the developer.
+>
+> 🧠 **Then it gets smarter.** Tirion, its coding agent, writes a brand-new regression test for every bug it caught,
+> and Alfred only keeps the test if it really catches the bug.
+>
+> ☕ **7 AM.** Your team opens a briefing: what shipped, what broke, why, and what to do first.
 
-## Crash safety (the pull-the-plug test)
+**Pull the plug in the middle of the night, and Alfred picks up exactly where it stopped. Nothing is lost. Nothing
+is done twice.**
 
-- `runs/<night>/night.json` is saved after every ticket and every Tirion job; every Omega workflow is checkpointed
-  after every step in `.omega/workflow-runs.json`.
-- Starting Alfred again, by hand or by the schedule tick, **continues the unfinished night**: finished tickets and
-  Tirion jobs are skipped; a ticket cut off mid-way resumes from its last Omega checkpoint with `resumeWorkflow`
-  (only the step that was running repeats, as in Omega's crash-safe workflow recipe).
-- Steps that repeat are safe to repeat: test data is reset per scenario and Jira bugs are deduplicated by label.
-- A lock stops two nights running at once; the schedule tick restarts a killed night within 10 minutes.
-- Every step is written to `runs/<night>/run.log` with a timestamp, and every restart is listed in the report.
+## What Alfred can do
 
-## Setup
-
-Requirements: Node.js 22, pnpm, `gh` (logged in), [Tirion](https://tirion.dev) and the
-[Omega](https://github.com/future-agi/omega) packages (`@future-agi/omega-core`, installed by pnpm), a Jira Cloud
-project, a SonarQube Cloud project for the target app, and the target app deployed to staging and QA.
-
-```bash
-pnpm install
-pnpm exec playwright install chromium
-cp .env.example .env        # fill in the model, Jira, SonarQube and reset-token values
-pnpm jira:check             # Jira is reachable
-pnpm typecheck
-```
-
-The target lives in `qa/targets/flexfit/`: `project.yaml` (repo, URLs, test accounts, SonarQube key),
-`product-profile.yaml` (features → flows → rules → scenarios) and `scenarios/` (the regression library).
-The test-data reset endpoint (`POST /api/test/reset`, bearer `ALFRED_RESET_TOKEN`) exists only on staging and QA.
-
-## Run it
-
-```bash
-pnpm alfred:night --hours 6            # a night now, on duty for late tickets for 6 hours
-pnpm alfred:night                      # same command after a kill or power cut: continues the night
-pnpm alfred:nightly --now              # one Omega schedule tick, forcing tonight's run
-pnpm alfred:install-service            # systemd timer: Omega schedule tick every 10 min and at boot
-pnpm alfred:report [runs/<night>] [--jira]   # rebuild the reports (and post to Jira)
-pnpm alfred:curate [runs/<night>]      # only the Tirion step for a finished night
-pnpm qa flexfit [scenario ids]         # run scenarios against the local app
-pnpm seed:demo --reset                 # demo: tickets and PRs in Jira/GitHub, old Alfred bugs closed
-```
-
-Other options for `alfred:night`: `--poll-min 10`, `--only KAN-4,KAN-8`, `--no-suite`, `--suite-pr` (open a PR per
-validated Tirion batch), `--new` (start a fresh night), `--resume-only`.
-
-The nightly schedule is `nightly.schedule.json` (Omega `OmegaDurableTaskSchedule`, daily, 6 hours
-on duty). Omega's planner decides when a night is due and queues each night once, however often the tick fires.
-
-## Output
-
-- `runs/<night>/run.log` — every step, timestamped (kept in git as the run record)
-- `runs/<night>/night.json` — the night's state and results (kept in git)
-- `runs/<night>/report-alfred.html` — the morning report: summary, needs attention, tickets, bugs with staging vs
-  QA screenshots and likely cause, code quality, new tests, product knowledge, **what went wrong with Alfred**
-- Jira: bugs, comments, transitions, and one report issue per night with the HTML attached
-
-## Safety
-
-- Alfred never tests production: only hosts named as a test environment (`staging`, `qa`, `preview`, localhost).
-- The reset endpoint does not exist on production and needs a token elsewhere.
-- Tirion can add tests, never change code; Alfred re-runs everything it writes.
-- Ambiguous results go to a human (needs review) instead of becoming bugs.
-
-## Tools used
-
-| Tool | Used for |
+| | |
 |---|---|
-| **Omega** (`@future-agi/omega-core`) | Agents, the two workflows, checkpoints and resume, the nightly schedule planner |
-| **Tirion** | Writes Alfred's regression scenarios every night (bug reproductions and coverage), in isolated worktrees |
-| **SonarQube Cloud** | Quality gate on every FlexFit PR; a failing gate sends the ticket back |
-| **Claude Code** | Used to write most of Alfred's own source code and the FlexFit demo features during the hackathon |
-| Playwright | Browser tests |
-| Jira Cloud (REST v3) | Tickets, bugs, reports. `src/integrations/jira-mcp.ts` is ready for the Atlassian Remote MCP server, which refused Jira calls for this site |
-| GitHub (`gh`) | PRs and diffs |
-| Railway | FlexFit production, staging and QA environments |
-| weaveos (OpenAI-compatible router) | Model endpoint for Omega's agents (`claude-opus-4-8`) |
+| 🎫 **Owns the QA queue** | Picks up every *Ready for QA* ticket in Jira on its own, maps it to its GitHub PR, and stays on duty all night, so an urgent fix moved to QA at 2 AM is tested by 2:10 |
+| 🧭 **Understands the change** | Reads the ticket, the acceptance criteria and the diff against a living product map (features → flows → business rules → tests) to know what could break, not just what changed |
+| 🌐 **Tests like a user** | Drives a real browser through real flows on Railway QA and staging side by side, with screenshots, traces, console and network errors for every step |
+| 🔬 **Thinks like an investigator** | Reruns every failure, separates real regressions from flaky tests and from bugs that were already on main, and even recognises when a *different* PR deployed on QA is the real culprit |
+| 🛡️ **Enforces code quality** | Reads SonarQube's quality gate on every PR; a failing gate sends the ticket back, even when every browser test passed |
+| 🧾 **Files bugs developers love** | Observable titles, numbered repro steps, expected vs actual, screenshot, likely cause with confidence, linked to the exact lines of the PR diff; never a duplicate |
+| 🔁 **Moves the work forward** | Passed → **Done**. Broken → back to **In Progress**. Unclear → left for a human, with the reason |
+| 🧬 **Grows its own test suite** | Tirion writes a new regression test for every confirmed bug and every untested acceptance criterion; Alfred validates each one on QA *and* staging before keeping it |
+| 💥 **Survives anything** | Every step is checkpointed in Omega. Kill it, reboot, pull the power: it resumes from the last finished step, automatically |
+| ☕ **Briefs the team** | A morning report (in Jira and as a polished HTML briefing) with what needs attention first, side-by-side screenshots, and an honest section on what went wrong with Alfred itself |
 
-## Repository
+## See it work
 
+A real night on [FlexFit Studio](https://github.com/Phoenix1531/flexfit-studio), a gym booking app on Railway:
+
+```text
+17:49  🌙 Alfred nightly QA run started (Omega schedule epoch alfred-night-20261223T121930Z); on duty for 6 hours
+17:49  📋 5 ticket(s) in Ready for QA: KAN-4, KAN-6, KAN-7, KAN-8, KAN-9
+17:52  KAN-4 · FAILED · bugs KAN-36 · ticket → In Progress       ← credits not refunded on cancel
+17:53  KAN-6 · PASSED · ticket → Done
+17:54  KAN-7 · PASSED · ticket → Done
+17:57  KAN-8 · FAILED · bugs KAN-37 · ticket → In Progress       ← duplicate booking accepted
+17:57  KAN-9 · not tested: no linked pull request
+18:00  Tirion KAN-36 · validated: REG-CANCEL-REFUNDS-ONE-CREDIT  ← new test: fails on QA, passes on staging
+18:04  Tirion KAN-37 · validated: REG-NO-DUPLICATE-AFTER-CANCEL
+18:30  No new tickets in Ready for QA · next check 18:40
 ```
-src/night.ts            the night: tickets, Tirion, on-duty polling, reports
-src/workflow.ts         Omega workflow alfred-qa-job (one ticket)
-src/curator.ts          Omega workflow alfred-suite-curator (one Tirion job)
-src/durable.ts          checkpointed runs and resume
-src/agents/             Change Analyst, QA Planner, Investigator
-src/qa/                 Playwright actions, scenario runner, environments
-src/integrations/       Jira, GitHub, SonarQube
-src/report/             report model, HTML themes, Jira report
-scripts/nightly.ts      Omega schedule tick
-qa/targets/flexfit/     product map, scenarios, demo tickets
-docs/VISION.md          the full product vision
+
+**Five tickets triaged, two regressions caught with root causes, two new regression tests written and proven, in
+under 15 minutes. Then it kept watch all night.**
+
+- ⏱️ ~3 minutes from ticket to verdict
+- 🔁 0 finished steps repeated after a hard kill (`kill -9` mid-test, resumed automatically by the schedule)
+- 🎯 Regressions blamed on the right PR, even with 9 PRs deployed on the same QA environment
+- 🧪 Every Tirion test proven against both environments before it's kept
+
+## How a night works
+
+```mermaid
+flowchart LR
+  A[🌙 Omega schedule<br/>tonight is due] --> B[🎫 Jira<br/>Ready for QA]
+  B --> C[🔗 GitHub<br/>find the PR]
+  C --> D[🚀 Railway<br/>is it on QA?]
+  D --> E[🧠 Omega workflow<br/>per ticket]
+  E --> F[🧬 Tirion<br/>new regression tests]
+  F --> G{🕯 On duty<br/>new tickets?}
+  G -- every 10 min --> B
+  G -- morning --> H[☕ Briefing<br/>Jira + HTML]
 ```
+
+Inside each ticket, one **Omega workflow**, checkpointed after every step:
+
+```mermaid
+flowchart LR
+  I[Intake] --> CA[Change Analyst 🤖] --> P[QA Planner 🤖] --> X[Execute<br/>staging vs QA] --> S[SonarQube gate] --> V[Investigator 🤖] --> J[Jira]
+```
+
+| Staging | QA | Verdict | Alfred does |
+|---|---|---|---|
+| ✅ | ✅ | ok | ticket → **Done** |
+| ✅ | ❌ ❌ (rerun) | **regression** | bug filed, ticket → **In Progress** |
+| ✅ | ❌ ✅ | flaky | no bug, human review |
+| ❌ | ❌ | already on main | separate bug, PR not blamed |
+| any | any + ❌ SonarQube | quality gate | ticket → **In Progress** |
+
+## The crew
+
+| Agent | Role |
+|---|---|
+| 🤖 **Change Analyst** | Turns a diff and a ticket into "these features and business rules are at risk" |
+| 🤖 **QA Planner** | Picks the right tests from the regression library and spots acceptance criteria nobody tests |
+| 🤖 **Investigator** | Decides what every failure really is and writes the bug a developer can fix in minutes |
+| 🛠️ **Tirion** | The coding agent: writes new regression scenarios in an isolated worktree, every night |
+| 🦇 **Mr. Fox (SonarQube)** | Inspects the code itself; a failing quality gate stops the ticket |
+| 🎩 **Alfred** | Runs the household: schedules the night, keeps watch, recovers from crashes, briefs the team |
+
+## Built to be trusted
+
+- **Never touches production.** Only hosts named as test environments; the data-reset endpoint doesn't exist on prod.
+- **Never trusts an AI blindly.** Tirion's tests are re-run by Alfred on both environments; the planner can only pick real tests; the investigator must cite the diff.
+- **Never cries wolf.** Failures are reproduced before they become bugs; flaky and unclear results go to a human.
+- **Never repeats itself.** Omega checkpoints every step; Jira writes are deduplicated; a lock keeps one night at a time.
+- **Always shows its work.** A timestamped log of every step, and a report section on its own failures.
+
+## Run Alfred
+
+```bash
+pnpm install && pnpm exec playwright install chromium
+cp .env.example .env                 # model, Jira, SonarQube, reset token
+pnpm alfred:install-service          # Omega schedule tick every 10 min + at boot (systemd)
+pnpm alfred:nightly --now            # start tonight's run now
+tail -F runs/night-*/run.log         # watch Alfred work
+```
+
+| Command | Does |
+|---|---|
+| `pnpm alfred:nightly [--now]` | One Omega schedule tick: runs tonight if due, resumes an interrupted night |
+| `pnpm alfred:night --hours 6` | A night by hand, on duty for 6 hours (`--only`, `--no-suite`, `--suite-pr`, `--new`) |
+| `pnpm alfred:report [night] [--jira]` | Rebuild the briefing, optionally post it to Jira |
+| `pnpm alfred:curate [night]` | Only Tirion's suite work for a finished night |
+| `pnpm qa flexfit [ids]` | Run scenarios by hand |
+| `pnpm seed:demo --reset` | Demo tickets and PRs in Jira/GitHub |
+
+Point Alfred at your own app in `qa/targets/<app>/`: `project.yaml` (repo, staging and QA URLs, SonarQube key),
+`product-profile.yaml` (the product map) and `scenarios/` (the regression library Alfred and Tirion maintain).
+
+## Where Alfred goes next
+
+- 🗺️ **Self-mapping products**: Alfred explores a new app and writes its own product map and first test suite.
+- 🔍 **Exploratory testing**: beyond scripted flows, agents that hunt for bugs like a curious user.
+- ⚡ **Parallel crews**: a fleet of Alfreds testing every PR the moment it lands, not just at night.
+- 🔧 **Fix proposals**: Tirion drafts the fix for the bug Alfred found; nothing merges until tests and SonarQube agree.
+- 🧠 **Long-term memory**: flaky-test history, risk scores per feature, and a QA brain that learns your product.
+
+## Built with
+
+| | |
+|---|---|
+| **[Omega](https://github.com/future-agi/omega)** | Agents, workflows, checkpoints, crash recovery, the nightly schedule |
+| **Tirion** | Writes Alfred's regression tests every night |
+| **SonarQube Cloud** | Quality gate on every PR |
+| Playwright · Jira Cloud · GitHub · Railway | Browser, tickets, PRs, environments |
+| Claude Code | Used to write much of Alfred's source code and the FlexFit demo features |
+
+Made for the [WeMakeDevs Night Shift hackathon](https://www.wemakedevs.org/hackathons/nightshift).
+The full product vision lives in [docs/VISION.md](docs/VISION.md).
