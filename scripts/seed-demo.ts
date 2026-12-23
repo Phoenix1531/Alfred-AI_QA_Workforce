@@ -1,5 +1,6 @@
-// Usage: pnpm seed:demo — creates the demo Jira tickets + GitHub PRs from qa/targets/flexfit/demo-tickets.yaml.
+// Usage: pnpm seed:demo [--reset] — creates the demo Jira tickets + GitHub PRs from qa/targets/flexfit/demo-tickets.yaml.
 // Safe to rerun: tickets are found by their alfred-demo-<slug> label, PRs by branch.
+// --reset: also closes (Done, not deleted) every open bug Alfred filed, so the next night files them fresh.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { parse } from "yaml";
@@ -9,6 +10,13 @@ if (existsSync(".env")) process.loadEnvFile(".env");
 const repo = parse(readFileSync("qa/targets/flexfit/project.yaml", "utf8")).github as string;
 const tickets: any[] = parse(readFileSync("qa/targets/flexfit/demo-tickets.yaml", "utf8"));
 const gh = (...args: string[]) => execFileSync("gh", args, { encoding: "utf8" }).trim();
+
+if (process.argv.includes("--reset")) {
+  for (const key of await search(`project = ${project()} AND labels = "alfred" AND statusCategory != Done`, 50)) {
+    await transition(key, "Done");
+    console.log(`${key}  closed (reset)`);
+  }
+}
 
 for (const t of tickets) {
   const label = `alfred-demo-${t.slug}`;
