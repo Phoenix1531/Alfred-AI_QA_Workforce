@@ -87,7 +87,7 @@ The test-data reset endpoint (`POST /api/test/reset`, bearer `ALFRED_RESET_TOKEN
 ## Run it
 
 ```bash
-pnpm alfred:night --hours 6.1          # a night now, on duty for late tickets for 6.1 hours
+pnpm alfred:night --hours 6            # a night now, on duty for late tickets for 6 hours
 pnpm alfred:night                      # same command after a kill or power cut: continues the night
 pnpm alfred:nightly --now              # one Omega schedule tick, forcing tonight's run
 pnpm alfred:install-service            # systemd timer: Omega schedule tick every 10 min and at boot
@@ -100,7 +100,7 @@ pnpm seed:demo --reset                 # demo: tickets and PRs in Jira/GitHub, o
 Other options for `alfred:night`: `--poll-min 10`, `--only KAN-4,KAN-8`, `--no-suite`, `--suite-pr` (open a PR per
 validated Tirion batch), `--new` (start a fresh night), `--resume-only`.
 
-The nightly schedule is `nightly.schedule.json` (Omega `OmegaDurableTaskSchedule`, daily, 6.1 hours
+The nightly schedule is `nightly.schedule.json` (Omega `OmegaDurableTaskSchedule`, daily, 6 hours
 on duty). Omega's planner decides when a night is due and queues each night once, however often the tick fires.
 
 ## Output

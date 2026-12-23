@@ -1,6 +1,7 @@
 // Usage: pnpm alfred:install-service [--uninstall] — installs Alfred's nightly schedule as systemd user units:
 //   alfred-night.timer    fires every 10 minutes and 2 minutes after boot (the "cron" Omega's scheduler expects)
 //   alfred-night.service  one tick: `pnpm alfred:nightly` (Omega decides if tonight is due; an unfinished night resumes)
+// The tick holds a systemd sleep inhibitor, so the laptop does not suspend while a night runs.
 // For the boot tick to run without anyone logging in: `loginctl enable-linger $USER`.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -31,7 +32,7 @@ const path = [dirname(process.execPath), dirname(pnpm), "/usr/local/bin", "/usr/
 mkdirSync(dir, { recursive: true });
 writeFileSync(
   join(dir, "alfred-night.service"),
-  `[Unit]\nDescription=Alfred nightly QA: one Omega schedule tick\nWants=network-online.target\nAfter=network-online.target\n\n[Service]\nType=simple\nWorkingDirectory=${resolve(".")}\nEnvironment=PATH=${path}\nExecStart=${pnpm} -s alfred:nightly\n`,
+  `[Unit]\nDescription=Alfred nightly QA: one Omega schedule tick\nWants=network-online.target\nAfter=network-online.target\n\n[Service]\nType=simple\nWorkingDirectory=${resolve(".")}\nEnvironment=PATH=${path}\nExecStart=/usr/bin/systemd-inhibit --what=sleep:idle:handle-lid-switch --who=Alfred --why="Nightly QA run" ${pnpm} -s alfred:nightly\n`,
 );
 writeFileSync(
   join(dir, "alfred-night.timer"),
