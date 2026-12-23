@@ -48,6 +48,7 @@ export type Ticket = {
   gaps: { criterion: string; proposedScenario?: string }[]; // acceptance criteria no existing scenario covers
   sonar?: { status: string; url: string; issues: any[]; failedConditions: any[] } | null;
   omegaRun?: string;
+  resumed?: boolean; // continued from an Omega checkpoint after the run was interrupted
   error?: string;
 };
 
@@ -158,6 +159,7 @@ export function buildModel(night: any, nightDir: string): Model {
       bugs,
       sonar: l.sonar ?? read(join(dir, "sonar.json")),
       omegaRun: l.omegaRun,
+      resumed: !!l.resumed,
       error: l.error,
     };
   });

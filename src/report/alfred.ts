@@ -109,7 +109,7 @@ function tickets(m: Model) {
         const passed = t.scenarios.filter((s) => s.verdict === "ok").length;
         return `<tr><td class="mono">${K(t.key)}</td><td>${esc(t.summary)}</td>
           <td class="mono">${t.pr ? `<a href="${esc(t.pr.url)}" target="_blank" rel="noopener">#${t.pr.number}</a>` : "—"}</td>
-          <td>${dot(r.cls)}${r.label}${t.bugs.length ? `<div class="sub">Bugs: ${t.bugs.map((b) => K(b.key)).join(", ")}</div>` : ""}</td>
+          <td>${dot(r.cls)}${r.label}${t.bugs.length ? `<div class="sub">Bugs: ${t.bugs.map((b) => K(b.key)).join(", ")}</div>` : ""}${t.resumed ? `<div class="sub">Resumed from checkpoint after an interruption</div>` : ""}</td>
           <td class="mono">${t.scenarios.length ? `${passed}/${t.scenarios.length}` : "—"}</td>
           <td class="r mono">${t.started ? duration(t.ms) : "—"}</td></tr>`;
       })

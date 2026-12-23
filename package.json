@@ -11,7 +11,8 @@
     "alfred:schedule": "tsx scripts/schedule.ts",
     "jira:check": "tsx src/integrations/jira-check.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "alfred:install-service": "tsx scripts/install-service.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.7.0",

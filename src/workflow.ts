@@ -275,10 +275,33 @@ export function buildWorkflow(job: Job) {
 }
 
 /** Runs one QA job through Omega, checkpointed in .omega/workflow-runs.json; returns the Omega run. */
+const runStore = () => new FileWorkflowRunStore(".omega/workflow-runs.json");
+
 export async function runJob(job: Job, threadId: string) {
   const app = createOmega({ providers: [model()] } as any);
   return app.runWorkflow(buildWorkflow(job), { base: job.base, head: job.head, ticket: job.jira?.key ?? "local" } as any, {
     threadId,
-    checkpointer: createWorkflowCheckpointer({ store: new FileWorkflowRunStore(".omega/workflow-runs.json") }),
+    checkpointer: createWorkflowCheckpointer({ store: runStore() }),
   } as any);
+}
+
+/**
+ * Runs the job, or continues it if an earlier run of this thread was cut off (power loss, kill): Omega resumes
+ * from the last checkpoint, so finished steps are not repeated. A run that already succeeded is returned as is.
+ * Steps that re-run must be safe to repeat: test data is reset per scenario and Jira writes are deduplicated.
+ */
+export async function runOrResumeJob(job: Job, threadId: string) {
+  const [last] = ((await (runStore() as any).listByThread(threadId)) ?? []).sort((a: any, b: any) => b.updatedAt.localeCompare(a.updatedAt));
+  if (last?.status === "succeeded") return { ...last.run, resumed: false };
+  const checkpoint = last?.run?.checkpoints?.at(-1);
+  if (!checkpoint) return { ...(await runJob(job, threadId)), resumed: false };
+  console.log(`    ↻ resuming Omega run ${last.id} from its last checkpoint (${last.run.steps.length} steps already done)`);
+  const app = createOmega({ providers: [model()] } as any);
+  const out = await app.resumeWorkflow(buildWorkflow(job), last.input?.input ?? { base: job.base, head: job.head }, {
+    checkpoint,
+    previousSteps: last.run.steps,
+    previousCheckpoints: last.run.checkpoints,
+    runId: last.id,
+  } as any);
+  return { ...out, resumed: true };
 }
