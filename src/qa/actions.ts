@@ -190,9 +190,52 @@ export function stepText(set: ActionSet, s: Step): string {
   return set.describe[s.action]?.(s) ?? `${s.action} ${JSON.stringify(Object.fromEntries(Object.entries(s).filter(([k]) => k !== "action")))}`;
 }
 
-/** The step list as the AI sees it: name and what it does. */
+const TARGET = "role+name | label | placeholder | testId | text | selector";
+
+// The arguments of each core step, so AI-written scenarios use the right names.
+const coreArgs: Record<string, string> = {
+  login: "as: <role from accounts>",
+  goto: "path",
+  click: TARGET,
+  fill: `${TARGET}, value`,
+  select: `${TARGET}, option`,
+  check: `${TARGET}, checked?: true|false`,
+  press: "key",
+  waitFor: `${TARGET} | ms`,
+  expectText: "text",
+  expectNoText: "text",
+  expectUrl: "path",
+  expectVisible: TARGET,
+  expectHidden: TARGET,
+  expectCount: `${TARGET}, equals: <number|var>`,
+  expectValue: `${TARGET}, equals: <text|var>`,
+  readText: `${TARGET}, save: <var>, match?: <regex>, number?: true`,
+  expectVar: "name: <var>, equals: <number|text|var>, plus?, minus?",
+  request: "path, method?, body?, status?, save?",
+};
+
+/** A product step's arguments, read from its describe(): every property it looks at. */
+function argsOf(describe: ((s: Step) => string) | undefined, action: string) {
+  if (!describe) return "";
+  const used = new Set<string>();
+  const probe = new Proxy({ action } as Step, { get: (t, k) => (k === "action" ? action : typeof k === "string" ? (used.add(k), `<${k}>`) : undefined) });
+  try {
+    describe(probe);
+  } catch {}
+  return [...used].join(", ");
+}
+
+/** The step list as the AI sees it: each step, its arguments and what it does. */
 export function stepList(set: ActionSet) {
   return Object.keys(set.run)
-    .map((a) => `- ${a}: ${set.describe[a]?.({ action: a, as: "<role>", path: "<path>", text: "<text>", role: "button", name: "<name>", value: "<value>", option: "<option>", key: "<key>", equals: "<value|var>", save: "<var>", match: "<regex>", method: "GET" }) ?? "(product step)"}`)
+    .map((a) => {
+      const args = coreArgs[a] ?? argsOf(set.describe[a], a);
+      const probe = new Proxy({ action: a } as Step, { get: (t, k) => (k === "action" ? a : typeof k === "string" ? `<${k}>` : undefined) });
+      let text = "(product step)";
+      try {
+        text = set.describe[a]?.(probe) ?? text;
+      } catch {}
+      return `- ${a} { ${args} }: ${text}`;
+    })
     .join("\n");
 }

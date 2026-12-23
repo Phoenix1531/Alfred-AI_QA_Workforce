@@ -27,7 +27,10 @@ steps that exist. Write scenarios that a browser can run against the current pro
 one sanity scenario per main page (it loads and shows its key text) and regression scenarios for the main flows and
 rules. Use only the listed steps and only text, labels and buttons the pages actually showed. Assertions compare against
 what the page shows, never invented data. Prefer role+name, label or text targets over CSS selectors.
-If a flow needs a step that does not exist, do not fake it: list it under "uncovered" with the step it would need.
+Each step is written as { action: <name>, ...its arguments } using exactly the argument names listed; login takes
+as: <one of the accounts>. The scenarios listed under "existing" are already in the suite: never repeat their ids or
+what they test; write new ones. If a flow needs a step that does not exist, do not fake it: list it under "uncovered"
+with the step it would need.
 Reply with one JSON object only: no prose, no markdown fences.
 Shape:
 {
