@@ -5,6 +5,8 @@ export type Project = {
   repo: string;
   github?: string;
   sonar?: string; // SonarQube project key
+  // Hosted test envs (e.g. Railway): base = main, head = QA with the changes under test. reset = HTTP path.
+  envs?: { base: string; head: string; reset: string };
   baseUrl: string;
   reset?: string;
   accounts: Record<string, { email: string; password: string }>;
@@ -81,7 +83,14 @@ export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = 
     const list = await page.request.get(`/api/trpc/classes.list?input=${input}`);
     if (!list.ok()) throw new Error(`classes.list failed: ${list.status()}`);
     const classes: any[] = (await list.json()).result.data.json;
-    const candidates = classes.filter((c) => c.creditCost === 1 && !c.full).reverse();
+    // Skip classes the member already holds (or one with the same name and time): the dashboard row must be unique,
+    // and on an env without the duplicate-booking guard a second booking would otherwise be accepted.
+    const mine = await page.request.get(`/api/trpc/bookings.mine?input=${encodeURIComponent(JSON.stringify({ json: {} }))}`);
+    if (!mine.ok()) throw new Error(`bookings.mine failed: ${mine.status()}`);
+    const held = new Set(((await mine.json()).result.data.json as any[]).flatMap((b) => [String(b.classId), `${b.className}|${b.startsAt}`]));
+    const candidates = classes
+      .filter((c) => c.creditCost === 1 && !c.full && !held.has(String(c.id)) && !held.has(`${c.name}|${c.startsAt}`))
+      .reverse();
     let lastError = "no candidates";
     for (const c of candidates) {
       const res = await page.request.post("/api/trpc/bookings.book", { data: { json: { classId: c.id } } });

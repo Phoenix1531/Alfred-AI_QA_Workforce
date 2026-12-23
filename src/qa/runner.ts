@@ -33,10 +33,12 @@ export function loadTarget(dir: string) {
   // Point at an already-running preview (used by the suite curator so Tirion's checks take seconds, not minutes).
   if (process.env.ALFRED_TARGET_URL) project.baseUrl = process.env.ALFRED_TARGET_URL;
   if (process.env.ALFRED_TARGET_REPO) project.repo = process.env.ALFRED_TARGET_REPO;
-  const host = new URL(project.baseUrl).hostname;
-  // Safety: Alfred only tests local hosts or ones named as a test env (staging.x, flexfit-qa.up.railway.app, ...).
-  if (!["localhost", "127.0.0.1"].includes(host) && !/(^|[.-])(staging|qa|preview)[.-]/.test(host)) {
-    throw new Error(`Refusing to test a host not named as a test environment: ${host}`);
+  for (const url of [project.baseUrl, project.envs?.base, project.envs?.head].filter(Boolean) as string[]) {
+    const host = new URL(url).hostname;
+    // Safety: Alfred only tests local hosts or ones named as a test env (staging.x, flexfit-qa.up.railway.app, ...).
+    if (!["localhost", "127.0.0.1"].includes(host) && !/(^|[.-])(staging|qa|preview)[.-]/.test(host)) {
+      throw new Error(`Refusing to test a host not named as a test environment: ${host}`);
+    }
   }
   const scenarios = readdirSync(join(dir, "scenarios"), { recursive: true, encoding: "utf8" })
     .filter((f) => f.endsWith(".yaml"))
@@ -49,11 +51,22 @@ export function validateScenario(s: Scenario) {
   if (unknown.length) throw new Error(`${s.id}: unknown actions ${unknown.join(", ")}`);
 }
 
+/** Known test data before each scenario: an HTTP reset path on hosted envs, else a shell command in the repo. */
+export async function resetData(project: Project) {
+  if (!project.reset) return;
+  if (!project.reset.startsWith("/")) return void execSync(project.reset, { cwd: project.repo, stdio: "ignore" });
+  const res = await fetch(new URL(project.reset, project.baseUrl), {
+    method: "POST",
+    headers: { authorization: `Bearer ${process.env.ALFRED_RESET_TOKEN ?? ""}` },
+  });
+  if (!res.ok) throw new Error(`Test data reset failed on ${project.baseUrl}: ${res.status}`);
+}
+
 export async function runScenario(project: Project, scenario: Scenario, outDir: string): Promise<ScenarioResult> {
   validateScenario(scenario);
   const dir = join(outDir, scenario.id);
   mkdirSync(dir, { recursive: true });
-  if (project.reset) execSync(project.reset, { cwd: project.repo, stdio: "ignore" });
+  await resetData(project);
 
   const browser = await chromium.launch();
   const context = await browser.newContext({ baseURL: project.baseUrl });

@@ -20,9 +20,11 @@ const STATUS: Record<string, { tag: string; label: string; cls: string }> = {
   failed: { tag: "DNF", label: "Retired · bugs found, back to In Progress", cls: "dnf" },
   "needs-review": { tag: "INV", label: "Under investigation · needs a human", cls: "inv" },
   "no-pr": { tag: "DNS", label: "Did not start · no PR linked", cls: "dns" },
+  "not-deployed": { tag: "DNS", label: "Did not start · PR not deployed to QA", cls: "dns" },
   error: { tag: "ERR", label: "Mechanical failure · run error", cls: "dns" },
 };
-const ORDER = ["passed", "needs-review", "failed", "error", "no-pr"];
+const started = (l: any) => !["no-pr", "not-deployed"].includes(l.outcome);
+const ORDER = ["passed", "needs-review", "failed", "error", "not-deployed", "no-pr"];
 
 // Sector colours like F1 timing: green = clean, purple = new coverage, yellow = caution, red = failure.
 const SECTOR: Record<string, string> = { ok: "green", regression: "red", "pre-existing": "yellow", flaky: "yellow", blocked: "grey", "needs-review": "yellow" };
@@ -43,7 +45,7 @@ function standings(nightDir: string) {
       const laps: Lap[] = n.laps;
       return {
         date: new Date(n.started).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
-        tested: laps.filter((l) => l.outcome !== "no-pr").length,
+        tested: laps.filter(started).length,
         done: laps.filter((l) => l.outcome === "passed").length,
         bugs: laps.flatMap((l) => l.bugs ?? []).filter((b: any) => b.created).length,
         scenarios: (n.suite ?? []).flatMap((s: any) => (s.status === "published" || s.status === "validated" ? s.scenarios : [])).length,
@@ -63,7 +65,7 @@ export function renderReport(night: any, nightDir: string): string {
   const champ = standings(nightDir);
 
   const tiles = [
-    ["Laps", laps.filter((l) => l.outcome !== "no-pr").length, "tickets tested"],
+    ["Laps", laps.filter(started).length, "tickets tested"],
     ["Finished", count("passed"), "moved to Done"],
     ["DNF", count("failed"), "sent back with bugs"],
     ["Penalties", bugs.length, `${newBugs.length} new bug${newBugs.length === 1 ? "" : "s"} filed`],
@@ -79,7 +81,7 @@ export function renderReport(night: any, nightDir: string): string {
         <span class="pos">${i + 1}</span><span class="bar"></span>
         <span class="drv"><b>${esc(l.ticket)}</b><small>${esc(l.summary)}</small></span>
         <span class="sectors">${sectors || '<i class="sec grey"></i>'}</span>
-        <span class="time">${l.outcome === "no-pr" ? "—" : fmtTime(l.ms)}</span>
+        <span class="time">${started(l) ? fmtTime(l.ms) : "—"}</span>
         <span class="tag">${st.tag}</span></a>`;
     })
     .join("");
@@ -104,7 +106,7 @@ export function renderReport(night: any, nightDir: string): string {
         .join("");
       return `<section class="car ${st.cls}" id="${esc(l.ticket)}">
         <header><div><span class="tag">${st.tag}</span><h3><a href="${esc(l.url)}">${esc(l.ticket)}</a> ${esc(l.summary)}</h3>
-        <p class="muted">${esc(st.label)}${l.pr ? ` · <a href="${esc(l.pr.url)}">PR #${l.pr.number}</a>` : ""}${l.outcome !== "no-pr" ? ` · lap ${fmtTime(l.ms)}` : ""}</p></div></header>
+        <p class="muted">${esc(st.label)}${l.pr ? ` · <a href="${esc(l.pr.url)}">PR #${l.pr.number}</a>` : ""}${started(l) ? ` · lap ${fmtTime(l.ms)}` : ""}</p></div></header>
         ${l.investigation?.summary ? `<blockquote class="radio"><span>📻 Team radio</span>${esc(l.investigation.summary)}</blockquote>` : ""}
         ${rows ? `<table><thead><tr><th></th><th>Scenario</th><th>main</th><th>PR</th><th>Verdict</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
         ${pens ? `<ul class="pens">${pens}</ul>` : ""}
@@ -118,6 +120,7 @@ export function renderReport(night: any, nightDir: string): string {
     ...bugs.map((b) => `🚩 ${b.ticket}: ${b.key} ${b.severity?.toUpperCase() ?? ""} — ${b.title ?? b.scenario}`),
     ...laps.filter((l) => l.outcome === "passed").map((l) => `🏁 ${l.ticket} takes the chequered flag — moved to Done`),
     ...laps.filter((l) => l.outcome === "no-pr").map((l) => `⚫ ${l.ticket} did not start — no pull request linked`),
+    ...laps.filter((l) => l.outcome === "not-deployed").map((l) => `⚫ ${l.ticket} did not start — PR #${l.pr?.number} not deployed to QA`),
     ...suite.filter((s) => s.scenarios?.length).map((s) => `🔧 Pit stop: Tirion fitted ${s.scenarios.length} new scenario(s) for ${s.ticket}`),
   ];
 

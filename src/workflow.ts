@@ -20,7 +20,7 @@ import { changeAnalyst, investigator, model, parseJsonAnswer, qaPlanner } from "
 import * as jira from "./integrations/jira.js";
 import { prGate, type SonarGate } from "./integrations/sonar.js";
 import { stepText, type Project } from "./qa/actions.js";
-import { startPreview } from "./qa/env.js";
+import { remoteEnv, startPreview } from "./qa/env.js";
 import { runScenario, type Scenario, type ScenarioResult } from "./qa/runner.js";
 
 export type Job = {
@@ -119,7 +119,11 @@ export function buildWorkflow(job: Job) {
       const results: Record<"base" | "head", ScenarioResult[]> = { base: [], head: [] };
       const shas: Record<string, string> = {};
       for (const side of ["base", "head"] as const) {
-        const env = await startPreview(job.project, job[side], PORTS[side]);
+        // Hosted: base = staging (main), head = QA (shared by every ticket in the night, so the Investigator
+        // weighs the PR diff to judge whether a failure is this ticket's). Local: a preview per git ref.
+        const env = job.project.envs
+          ? await remoteEnv(job.project, job.project.envs[side])
+          : await startPreview(job.project, job[side], PORTS[side]);
         shas[side] = env.sha;
         try {
           for (const s of selected) {
@@ -168,8 +172,9 @@ export function buildWorkflow(job: Job) {
     description: "Reads the PR's SonarQube quality gate and new issues, and adds them to what the Investigator sees.",
     inputSchema: anyObject,
     execute: async (prev: any) => {
-      const { shas } = JSON.parse(readFileSync(join(job.runDir, "results.json"), "utf8"));
-      const sonar = job.pr ? await prGate(job.project.sonar, job.pr.number, shas.head) : null;
+      // Sonar analyses the PR's own commit, not the QA deploy (which merges every ticket of the night).
+      const { head } = JSON.parse(readFileSync(join(job.runDir, "intake.json"), "utf8"));
+      const sonar = job.pr ? await prGate(job.project.sonar, job.pr.number, head.sha) : null;
       save(job, "sonar.json", sonar);
       return JSON.parse(JSON.stringify({ ...prev, sonar }));
     },
