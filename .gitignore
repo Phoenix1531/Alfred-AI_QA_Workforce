@@ -6,3 +6,4 @@ runs/**
 !runs/**/
 !runs/night-*/run.log
 !runs/night-*/night.json
+.claude/
