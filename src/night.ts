@@ -192,6 +192,12 @@ async function curate() {
   const curated = new Set(n.suite.map((s: any) => s.key ?? s.ticket));
   for (const task of suiteTasks(n.laps, nightDir).filter((t) => !curated.has(t.key))) {
     if (n.options.tirionMax !== undefined && n.suite.length >= n.options.tirionMax) return;
+    // A Tirion job takes 10–25 minutes: none starts in the last 25 minutes of duty, so the night ends on time.
+    if (n.dutyUntil && Date.parse(n.dutyUntil) - Date.now() < 25 * 60_000) {
+      if (!n.suiteCutoffLogged) log(`🔧 Tirion · no new jobs in the last 25 minutes of duty; left for tomorrow: ${suiteTasks(n.laps, nightDir).filter((t) => !curated.has(t.key)).map((t) => t.key).join(", ")}`);
+      n.suiteCutoffLogged = true;
+      return;
+    }
     // New tickets come before suite work: a developer waiting on an urgent fix should not wait behind Tirion.
     if (n.dutyUntil && Date.now() - lastCheck >= pollMs() && (await checkJira())) await testPending();
     log(`🔧 Tirion · ${task.kind === "bug" ? `bug reproduction for ${task.key}` : `coverage for ${task.ticket}`}`);
