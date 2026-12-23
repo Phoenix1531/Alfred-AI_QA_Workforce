@@ -1,9 +1,5 @@
-// The night report as a Jira issue, for people who live in Jira: summary, tickets table and bugs in ADF,
-// the full HTML report attached, linked to every tested ticket. Idempotent per night (label alfred-<night id>).
+// The night report in Atlassian Document Format, for the Jira tracker's report issue (adapters/tracker/jira.ts).
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import * as jira from "../integrations/jira.js";
 import { duration, hhmm, longDate, type Model } from "./model.js";
 
 const text = (t: string, marks?: object[]) => ({ type: "text", text: t, ...(marks ? { marks } : {}) });
@@ -91,22 +87,4 @@ export function nightReportAdf(m: Model) {
   );
   content.push(p(text("Full report with reproduction steps and screenshots: report-alfred.html (attached). Every step is in run.log.", [{ type: "em" }])));
   return { type: "doc", version: 1, content };
-}
-
-/** Creates (once per night) the report issue, attaches the HTML and links it to every tested ticket. */
-export async function postNightReport(m: Model, nightDir: string) {
-  const label = `alfred-${m.id}`;
-  let [key] = await jira.search(`project = ${jira.project()} AND labels = "${label}"`, 1);
-  if (!key) {
-    key = await jira.createIssue({
-      type: "Task",
-      summary: `Alfred nightly QA report — ${longDate(m.started)}, ${hhmm(m.started)}–${hhmm(m.finished)}`,
-      description: nightReportAdf(m),
-      labels: ["alfred", "alfred-night-report", label],
-    });
-    const html = join(nightDir, "report-alfred.html");
-    if (existsSync(html)) await jira.attach(key, html);
-  }
-  for (const t of m.tickets.filter((t) => t.started)) await jira.link(key, t.key);
-  return { key, url: jira.browseUrl(key) };
 }

@@ -1,7 +1,8 @@
 // F1 theme: the night as an FIA-style document — provisional classification, stewards' decisions, race control log.
-import { duration, esc, hhmm, keyLinker, longDate, shortSha, type Model, type Ticket } from "./model.js";
+import { duration, esc, hhmm, keyLinker, longDate, shortSha, type Model, type Ticket, type Words } from "./model.js";
 
 let K: (key: string) => string = esc;
+let W: Words; // the team's own names for states and branches, set per render
 
 const STATUS: Record<string, string> = {
   passed: "Classified",
@@ -58,7 +59,7 @@ function decision(n: number, b: Model["bugs"][number], t: Ticket) {
           ? `Regression. Passes on staging (<span class="mono">${shortSha(b.shas?.base)}</span>), fails on QA (<span class="mono">${shortSha(b.shas?.head)}</span>). Reproduced on a clean rerun.`
           : `Pre-existing defect. Fails on staging and on QA alike; not attributed to this PR.`,
       )}
-      ${row("Decision", regression ? `Ticket returned to In Progress. ${b.created ? "Bug filed" : "Existing bug updated"}: <span class="mono">${K(b.key)}</span>, severity ${esc(b.severity)}.` : `Bug <span class="mono">${K(b.key)}</span> filed for the team; no penalty for this ticket.`)}
+      ${row("Decision", regression ? `Ticket returned to ${esc(W.failed)}. ${b.created ? "Bug filed" : "Existing bug updated"}: <span class="mono">${K(b.key)}</span>, severity ${esc(b.severity)}.` : `Bug <span class="mono">${K(b.key)}</span> filed for the team; no penalty for this ticket.`)}
       ${b.impact ? row("Reason", esc(b.impact)) : ""}
       ${b.cause ? row("Suspected cause", esc(b.cause)) : ""}
       ${b.steps.length ? row("Reproduction", `<ol>${b.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`) : ""}
@@ -102,7 +103,7 @@ function raceControl(m: Model) {
     if (!t.started) msgs.push([t.finishedAt, `Car ${t.key} did not start — ${t.outcome === "no-pr" ? "no pull request linked" : "PR not deployed to QA"}`]);
     for (const b of t.bugs) msgs.push([b.at, `Incident involving car ${t.key} — ${b.scenario} — ${b.verdict}. Decision ${b.key}`]);
     if (t.sonar?.status === "ERROR") msgs.push([t.finishedAt, `Car ${t.key} fails technical inspection (SonarQube)`]);
-    if (t.started) msgs.push([t.finishedAt, `Car ${t.key} ${t.outcome === "passed" ? "takes the chequered flag — moved to Done" : t.outcome === "failed" ? "retires — returned to In Progress" : "under investigation — left for a human"}`]);
+    if (t.started) msgs.push([t.finishedAt, `Car ${t.key} ${t.outcome === "passed" ? "takes the chequered flag — moved to ${W.passed}" : t.outcome === "failed" ? "retires — returned to ${W.failed}" : "under investigation — left for a human"}`]);
   }
   for (const s of m.suite.filter((s) => s.scenarios?.length)) msgs.push([m.finished, `Tirion adds ${s.scenarios.length} scenario(s) for ${s.ticket}`]);
   msgs.push([m.finished, "Chequered flag"]);
@@ -118,6 +119,7 @@ function standings(m: Model) {
 
 export function renderF1(m: Model) {
   K = keyLinker(m);
+  W = m.words;
   const raceMs = new Date(m.finished).getTime() - new Date(m.started).getTime();
   const classified = m.tickets.filter((t) => t.outcome === "passed").length;
   const decisions = m.tickets.flatMap((t) => t.bugs.map((b) => [b, t] as const));
@@ -180,7 +182,7 @@ figcaption{font-size:12px;color:var(--muted);margin-top:6px}
   <div><span>Title</span>Provisional classification</div><div><span>Time</span><span class="mono" style="color:inherit">${hhmm(m.finished)}</span></div>
 </div>
 <h1>Provisional classification</h1>
-<p class="lede">Every ticket marked Ready for QA started the night race. Each was tested on staging (main) and QA (the change), and judged on whether the change broke anything.</p>
+<p class="lede">Every ticket marked ${esc(W.ready)} started the night race. Each was tested on staging (${esc(W.base)}) and ${W.mode === "per-pr" ? "its PR preview" : "QA"} (the change), and judged on whether the change broke anything.</p>
 <div class="facts">
   <div><span>Lights out</span><strong>${hhmm(m.started)}</strong></div>
   <div><span>Race time</span><strong>${duration(raceMs)}</strong></div>
