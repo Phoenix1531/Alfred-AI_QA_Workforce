@@ -7,8 +7,8 @@
 <meta name="description" content="Alfred is an autonomous, crash-proof AI QA workforce. It tests every Jira ticket overnight against its pull request, files reproducible bugs, grows its own regression suite with Tirion, and briefs your team by morning. Built on Omega.">
 <meta property="og:title" content="Alfred · the AI QA team that works the night shift">
 <meta property="og:description" content="Tests every ticket overnight, files the bugs, writes its own regression tests, survives a pulled plug, and briefs your team by morning.">
-<meta property="og:image" content="assets/logo.svg">
-<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<meta property="og:image" content="assets/logo.png">
+<link rel="icon" href="assets/favicon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -23,7 +23,7 @@ a{color:inherit}
 nav{position:sticky;top:0;z-index:5;backdrop-filter:blur(10px);background:rgba(11,13,16,.75);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;align-items:center;gap:24px;height:64px}
 nav .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:.28em;color:var(--gold);font-size:13px;text-decoration:none}
-nav .brand img{width:34px;height:34px}
+nav .brand img{height:30px;width:auto}
 nav .links{margin-left:auto;display:flex;gap:22px;font-size:14px;color:var(--soft)}
 nav .links a{text-decoration:none}nav .links a:hover{color:var(--gold)}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:10px;font-weight:500;text-decoration:none;font-size:15px;border:1px solid var(--line2);transition:border-color .15s,background .15s}
@@ -37,7 +37,7 @@ h1 em{color:var(--gold);font-style:italic}
 .lede{font-size:19px;color:var(--soft);max-width:560px;margin:0 0 30px}
 .ctas{display:flex;gap:12px;flex-wrap:wrap}
 .crest{display:flex;justify-content:center}
-.crest img{width:min(360px,80%);filter:drop-shadow(0 30px 80px rgba(201,167,94,.25))}
+.crest img{width:min(460px,95%);filter:drop-shadow(0 30px 80px rgba(201,167,94,.22))}
 .term{background:#07090B;border:1px solid var(--line2);border-radius:14px;overflow:hidden;font:13px/1.7 "IBM Plex Mono",monospace;box-shadow:0 30px 80px rgba(0,0,0,.45)}
 .term .bar{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--line);background:#0D1014}
 .term .bar i{width:10px;height:10px;border-radius:50%;background:#2E353E;display:block}
@@ -91,13 +91,13 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
 .reveal.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
-@media (max-width:900px){.hero .grid,.split{grid-template-columns:1fr}.crest{order:-1}.crest img{width:200px}.problem,.caps,.crew{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}.trust,.next{grid-template-columns:1fr 1fr}nav .links{display:none}nav .btn{margin-left:auto}}
+@media (max-width:900px){.hero .grid,.split{grid-template-columns:1fr}.crest{order:-1}.crest img{width:280px}.problem,.caps,.crew{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}.trust,.next{grid-template-columns:1fr 1fr}nav .links{display:none}nav .btn{margin-left:auto}}
 @media (max-width:560px){.stats strong{font-size:28px}.wrap{padding:0 16px}.problem,.caps,.crew,.trust,.next{grid-template-columns:1fr}header.hero{padding:56px 0 40px}section{padding:64px 0}.mini{grid-template-columns:1fr 1fr}.timeline:before{left:64px}.tl{grid-template-columns:64px 1fr;gap:18px}}
 </style>
 </head>
 <body>
 <nav><div class="wrap">
-  <a class="brand" href="#"><img src="assets/logo.svg" alt="">ALFRED</a>
+  <a class="brand" href="#"><img src="assets/logo.png" alt="">ALFRED</a>
   <div class="links"><a href="#night">A night with Alfred</a><a href="#powers">What it does</a><a href="#crew">The crew</a><a href="#plug">Crash-proof</a><a href="#briefing">The briefing</a></div>
   <a class="btn" href="https://github.com/Phoenix1531/Alfred-AI_QA_Workforce">GitHub</a>
 </div></nav>
@@ -109,7 +109,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <p class="lede">Alfred tests every ticket overnight against its pull request, files reproducible bugs, writes its own regression tests, survives a pulled plug, and has a briefing on your desk by morning.</p>
     <div class="ctas"><a class="btn primary" href="https://github.com/Phoenix1531/Alfred-AI_QA_Workforce">View on GitHub →</a><a class="btn" href="#night">See a night with Alfred</a></div>
   </div>
-  <div class="crest reveal"><img src="assets/logo.svg" alt="Alfred: a butler's portrait on a bat emblem"></div>
+  <div class="crest reveal"><img src="assets/logo.png" alt="Alfred: a butler's portrait on a bat emblem"></div>
 </div></header>
 
 <div class="wrap reveal">
@@ -285,7 +285,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </section>
 
 <div class="cta wrap">
-  <img src="assets/logo.svg" alt="" width="96" class="reveal">
+  <img src="assets/logo.png" alt="" width="150" class="reveal">
   <h2 class="reveal">Ship at AI speed.<br><em class="serif" style="color:var(--gold)">Test at AI speed.</em></h2>
   <div class="ctas reveal" style="justify-content:center;margin-top:26px"><a class="btn primary" href="https://github.com/Phoenix1531/Alfred-AI_QA_Workforce">Get Alfred on GitHub →</a></div>
 </div>

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" width="140" alt="Alfred logo">
+  <img src="docs/assets/logo.png" width="260" alt="Alfred logo">
 </p>
 
 <h1 align="center">Alfred</h1>
