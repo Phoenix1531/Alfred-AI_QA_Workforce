@@ -22,6 +22,7 @@
   <img alt="SonarQube" src="https://img.shields.io/badge/quality_gate-SonarQube-C9A75E?style=flat-square&labelColor=0B0D10">
   <img alt="Playwright" src="https://img.shields.io/badge/browser-Playwright-C9A75E?style=flat-square&labelColor=0B0D10">
   <img alt="Jira" src="https://img.shields.io/badge/works_in-Jira-C9A75E?style=flat-square&labelColor=0B0D10">
+  <a href="https://sonarcloud.io/summary/new_code?id=Phoenix1531_Alfred-AI_QA_Workforce"><img alt="Quality Gate" src="https://sonarcloud.io/api/project_badges/measure?project=Phoenix1531_Alfred-AI_QA_Workforce&metric=alert_status"></a>
 </p>
 
 ---

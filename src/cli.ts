@@ -1,7 +1,7 @@
 // Usage: pnpm alfred <target> --head <ref> [--base main] --ticket <file>
 // Dev entry point: one local QA job, no Jira writes. The nightly entry point is src/night.ts.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadTarget } from "./qa/runner.js";
 import { runJob } from "./workflow.js";
@@ -15,7 +15,11 @@ const { values, positionals } = parseArgs({
 const target = positionals[0] ?? "flexfit";
 if (!values.head || !values.ticket) throw new Error("Usage: pnpm alfred <target> --head <ref> [--base main] --ticket <file>");
 
+// Both come from the command line, so keep them inside qa/targets/<target>/.
+if (!/^[\w-]+$/.test(target)) throw new Error(`Invalid target name: "${target}"`);
 const targetDir = join("qa/targets", target);
+const ticketPath = resolve(targetDir, values.ticket);
+if (relative(resolve(targetDir), ticketPath).startsWith("..")) throw new Error(`Ticket file must be inside ${targetDir}`);
 const { project, scenarios } = loadTarget(targetDir);
 const runId = new Date().toISOString().replace(/[:.]/g, "-");
 const runDir = resolve("runs", runId);
@@ -23,7 +27,7 @@ mkdirSync(runDir, { recursive: true });
 
 console.log(`Alfred QA job ${runId}: ${values.base} → ${values.head} (takes a few minutes)`);
 const out = await runJob(
-  { runDir, targetDir, project, scenarios, base: values.base!, head: values.head, ticket: readFileSync(resolve(targetDir, values.ticket), "utf8") },
+  { runDir, targetDir, project, scenarios, base: values.base!, head: values.head, ticket: readFileSync(ticketPath, "utf8") },
   runId,
 );
 

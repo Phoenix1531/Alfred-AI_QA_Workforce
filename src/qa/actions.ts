@@ -152,7 +152,7 @@ export const actions: Record<string, (ctx: Ctx, step: Step) => Promise<void>> = 
 
   async readScheduleTotal({ page, vars }, step) {
     const line = await page.getByText(/upcoming classes/).first().innerText();
-    const total = Number(line.match(/(\d+) upcoming classes/)?.[1]);
+    const total = Number(line.match(/(\d{1,6}) upcoming classes/)?.[1]);
     if (Number.isNaN(total)) throw new Error(`No class count in "${line}"`);
     vars[step.save] = total;
   },
