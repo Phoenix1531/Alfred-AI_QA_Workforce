@@ -63,6 +63,26 @@ function sonarText(g: SonarGate) {
 export function buildWorkflow(job: Job) {
   const index = job.scenarios.map(({ id, title, collection, feature, rules }) => ({ id, title, collection, feature, rules: rules ?? [] }));
   const git = (cmd: string) => execSync(`git ${cmd}`, { cwd: job.project.repo, encoding: "utf8" }).trim();
+  // The other PRs deployed on QA besides this one (QA runs them all at once), with their diffs, so the Investigator
+  // can tell a failure this PR caused from one another change caused.
+  const otherChanges = (staging: string, qa: string) => {
+    if (!job.project.envs) return [];
+    try {
+      const own = job.head.replace(/^origin\//, "");
+      const branches = git(`log --merges --format=%s ${staging}..${qa}`)
+        .split("\n")
+        .map((l) => l.match(/^Merge (\S+) into qa/)?.[1])
+        .filter((b): b is string => !!b && b !== own);
+      let budget = 6_000;
+      return [...new Set(branches)].map((b) => {
+        const diff = git(`diff ${staging}...origin/${b} -- . ':!pnpm-lock.yaml'`).slice(0, Math.max(budget, 300));
+        budget -= diff.length;
+        return { branch: b, files: git(`diff --name-only ${staging}...origin/${b}`).split("\n"), diff };
+      });
+    } catch {
+      return []; // commits not fetched locally: the Investigator still has this PR's own diff
+    }
+  };
 
   const intake = tool({
     name: "intake",
@@ -160,6 +180,7 @@ export function buildWorkflow(job: Job) {
           ticket: job.ticket,
           change: changeContext.summary,
           diff: JSON.parse(readFileSync(join(job.runDir, "intake.json"), "utf8")).diff.slice(0, 8_000), // evidence for the likely cause
+          otherChangesOnQa: comparison.some((c) => c.verdict !== "ok") ? otherChanges(shas.base, shas.head) : [],
           notPassing: comparison.filter((c) => c.verdict !== "ok"),
         }),
       ); // drop undefined fields: tool output must be JSON

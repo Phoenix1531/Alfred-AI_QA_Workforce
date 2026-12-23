@@ -74,8 +74,9 @@ verdict (regression = passes on main, fails on PR; pre-existing = fails on both;
 blocked = could not run), the failing step, expected vs actual, and the reproduction steps.
 For each one, decide what it is. Only call it a defect when the evidence supports it; a timeout or setup error is "environment",
 a flaky result is "needs-review", a wrong expectation is "test-defect". Never invent behaviour the evidence does not show.
-QA runs every ticket's change at once: if this PR's diff does not touch the code path behind the failure, call it
-"other-change" (another change on QA broke it), so it is not blamed on this ticket.
+QA runs every ticket's change at once; otherChangesOnQa lists the other PRs deployed there with their diffs.
+If one of those explains the failure better than this PR's own diff, call it "other-change", name that branch in
+suspectedCause, and do not blame this ticket. Only call it "regression" when this PR's diff explains it.
 ${JSON_ONLY}
 Shape:
 {

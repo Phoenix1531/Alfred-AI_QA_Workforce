@@ -1,0 +1,174 @@
+{
+  "id": "night-2026-12-23T09-47-55-468Z",
+  "target": "flexfit",
+  "started": "2026-12-23T09:47:55.468Z",
+  "options": {
+    "suite": true,
+    "suitePr": false,
+    "pollMin": 3,
+    "only": [
+      "KAN-8",
+      "KAN-9",
+      "KAN-27",
+      "KAN-28"
+    ]
+  },
+  "dutyUntil": "2026-12-23T10:23:55.468Z",
+  "keys": [
+    "KAN-8",
+    "KAN-9"
+  ],
+  "resumes": [
+    "2026-12-23T09:50:58.595Z"
+  ],
+  "laps": [
+    {
+      "ticket": "KAN-8",
+      "summary": "Make class booking faster",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-8",
+      "pr": {
+        "number": 4,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/4"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-29",
+          "created": true,
+          "scenario": "REG-BOOK-DEDUCTS-CREDIT",
+          "verdict": "regression",
+          "title": "A single booking deducts two credits from the membership",
+          "severity": "critical"
+        },
+        {
+          "key": "KAN-30",
+          "created": true,
+          "scenario": "REG-NO-DUPLICATE-BOOKING",
+          "verdict": "regression",
+          "title": "Duplicate booking is accepted for the same member and class",
+          "severity": "critical"
+        }
+      ],
+      "investigation": {
+        "summary": "PR #4 removes the duplicate-booking guard in bookClass, allowing members to book the same class twice and double-deduct credits.",
+        "findings": [
+          {
+            "id": "REG-BOOK-DEDUCTS-CREDIT",
+            "classification": "regression",
+            "severity": "critical",
+            "title": "A single booking deducts two credits from the membership",
+            "impact": "Members are overcharged credits for a single booking.",
+            "component": "src/server/services/booking-service.ts#bookClass",
+            "suspectedCause": "The PR diff removes the duplicate-booking lookup from bookClass, so a repeated or double-submitted booking is accepted and deducts credits again."
+          },
+          {
+            "id": "REG-NO-DUPLICATE-BOOKING",
+            "classification": "regression",
+            "severity": "critical",
+            "title": "Duplicate booking is accepted for the same member and class",
+            "impact": "Members can hold multiple bookings for the same class, causing overbooking and duplicate charges.",
+            "component": "src/server/services/booking-service.ts#bookClass",
+            "suspectedCause": "The PR diff removes the pre-insert duplicate-booking lookup from bookClass, so the second booking is no longer rejected with a CONFLICT."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=4",
+        "analysedSha": "33c952e5d24f52c65a4ad3631744b9baedbdec46",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 5,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T09-47-55-468Z/KAN-8/head/REG-BOOK-DEDUCTS-CREDIT/05-expectCredits.png"
+        },
+        {
+          "id": "REG-NO-DUPLICATE-BOOKING",
+          "title": "A member cannot book the same class twice",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Booking \"Strength Basics\" a second time should be rejected",
+            "expected": "rejected",
+            "actual": "accepted (200)"
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T09-47-55-468Z/KAN-8/head/REG-NO-DUPLICATE-BOOKING/04-expectBookingRejected.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_4b7fa78b-0a55-4c6d-ab80-401bd676eb66",
+      "status": "succeeded",
+      "resumed": true,
+      "ms": 166153
+    },
+    {
+      "ticket": "KAN-9",
+      "summary": "Polish the membership card on the dashboard",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-9",
+      "outcome": "no-pr",
+      "bugs": [],
+      "comparison": [],
+      "ms": 3083
+    }
+  ],
+  "suite": [
+    {
+      "ticket": "KAN-8",
+      "key": "KAN-29",
+      "omegaRun": "workflow_run_5489ca19-6436-4afe-884c-7f4932227dde",
+      "status": "validated",
+      "kind": "bug",
+      "bug": "KAN-29",
+      "scenarios": [
+        "REG-TWO-BOOKINGS-DEDUCT-TWO-CREDITS"
+      ],
+      "branch": "alfred/suite-KAN-29-2026-12-23",
+      "tirion": "ost + PEAK_EXTRA_CREDITS` for classes starting 17:00–20:00 UTC, while `classes.list` still advertises the raw `creditCost` (1). A member books an advertised 1-credit class and is charged 2.\n\nI also found that the QA branch has the **cancel-refund block removed** from `bookings.cancel` (present on `main`), which is a separate defect — it is why `REG-CANCEL-RESTORES-CREDIT` fails on QA at step 4. I deliberately avoided a book → cancel → rebook design for that reason: it would have stayed red on QA even after KAN-29 is fixed, so it would not be a valid regression guard. My scenario depends only on the charge path.\n\nTwo assumptions worth stating: `bookClass` picks the latest open 1-credit class, so on QA it landed on a peak-hour class and was charged 2 each (10 → 8 → 6); the assertions are written relative to the observed `before` value rather than the hard-coded 10, so they hold regardless of which classes are selected.\n\n```json\n{\"scenarios\": [\"REG-TWO-BOOKINGS-DEDUCT-TWO-CREDITS\"], \"notes\": \"New regression scenario books two separate 1-credit classes and asserts the total deduction is exactly 2 credits (plus a per-booking -1 check), a different path and value than REG-BOOK-DEDUCTS-CREDIT's single booking. Verified FAIL with an assertion on QA (step 8, expected 8, actual 6) and PASS on staging; all other scenarios unaffected. Added the id to the class-booking feature scenarios list in qa/targets/flexfit/product-profile.yaml. Not committed. Note: reading the FlexFit qa branch shows the double-charge comes from src/lib/pricing.ts adding PEAK_EXTRA_CREDITS for 17:00-20:00 UTC while classes.list still advertises the base creditCost; the PR diff's removed duplicate-booking guard is a separate issue. QA also has the cancel-refund block removed, so the scenario intentionally avoids cancel/rebook and depends only on the charge path. Ran via 'node --import tsx src/qa/run.ts flexfit <id>' because the pnpm qa script's tsx CLI could not open its IPC socket under the sandbox.\"}\n```"
+    },
+    {
+      "ticket": "KAN-8",
+      "key": "KAN-30",
+      "omegaRun": "workflow_run_2bb44982-374e-4604-aa10-ed3a02e006d6",
+      "status": "validated",
+      "kind": "bug",
+      "bug": "KAN-30",
+      "scenarios": [
+        "REG-DUPLICATE-BOOKING-DRAINS-CREDIT"
+      ],
+      "branch": "alfred/suite-KAN-30-2026-12-23",
+      "tirion": "Done. The scenario is written, registered, and verified on both environments.\n\n```json\n{\n  \"scenarios\": [\"REG-DUPLICATE-BOOKING-DRAINS-CREDIT\"],\n  \"notes\": \"New file qa/targets/flexfit/scenarios/regression/duplicate-booking-drains-credit.yaml, id added to the class-booking feature scenarios list in qa/targets/flexfit/product-profile.yaml (line 22). It exercises the same duplicate-booking defect by a different path/value/order than REG-NO-DUPLICATE-BOOKING: instead of asserting 'before - 1' from a pre-booking baseline, it books once, confirms the booking is 'booked' on /dashboard, then snapshots the credits as the baseline ('charged') and asserts the second booking is rejected AND that the credits are still exactly 'charged' (no second credit spent). Verified: QA = FAIL with an assertion at step 5 (expectBookingRejected: 'Booking \\\"Strength Basics\\\" a second time should be rejected', expected 'rejected', actual 'accepted (200)'), i.e. FAIL not BLOCKED; staging = PASS (all 6 steps). pnpm -s typecheck passes. Nothing committed; only the scenario file was added and the product-profile.yaml scenarios line changed. One important finding: QA also carries the peak-hour-pricing change (src/lib/pricing.ts isPeak + PEAK_EXTRA_CREDITS, where isPeak returns true for every hour), so a 1-credit class costs 2 credits on QA and 1 on staging. That makes any absolute credit assertion ('before - 1', as used by REG-NO-DUPLICATE-BOOKING) fail on QA for a pricing reason unrelated to the duplicate-booking bug. My first draft used that style and failed on QA at the credit assertion instead of the duplicate step, so I reworked it to take the credit baseline after the first booking; the assertion is then pricing-independent and isolates the duplicate acceptance. This also means REG-NO-DUPLICATE-BOOKING's step-5 credit check would still fail on QA even after the duplicate-booking guard is restored, since QA charges 2 credits for that class.\"\n}\n```"
+    }
+  ],
+  "issues": [
+    {
+      "at": "2026-12-23T09:50:58.595Z",
+      "kind": "interrupted",
+      "message": "The run was interrupted and restarted; continuing from the last saved step (0/2 tickets were already done)."
+    }
+  ],
+  "finished": "2026-12-23T10:29:01.335Z",
+  "jiraReport": {
+    "key": "KAN-31",
+    "url": "https://flexfit67.atlassian.net/browse/KAN-31"
+  }
+}

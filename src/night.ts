@@ -79,7 +79,13 @@ const n: any = resuming
       target,
       epoch: opt("--epoch"), // set by the Omega nightly scheduler (scripts/nightly.ts)
       started: now(),
-      options: { suite: !flag("--no-suite"), suitePr: flag("--suite-pr"), pollMin: Number(opt("--poll-min") ?? 10), only: opt("--only")?.split(",") },
+      options: {
+        suite: !flag("--no-suite"),
+        suitePr: flag("--suite-pr"),
+        pollMin: Number(opt("--poll-min") ?? 10),
+        only: opt("--only")?.split(","),
+        tirionMax: process.env.ALFRED_TIRION_MAX ? Number(process.env.ALFRED_TIRION_MAX) : undefined,
+      },
       dutyUntil: flag("--hours") ? new Date(Date.now() + Number(opt("--hours")) * 3_600_000).toISOString() : undefined,
       keys: [] as string[],
       resumes: [] as string[],
@@ -168,10 +174,26 @@ async function testPending() {
   }
 }
 
+// Checks Jira for tickets that newly turned Ready for QA; returns how many were added.
+let lastCheck = Date.now();
+async function checkJira() {
+  lastCheck = Date.now();
+  execSync("git fetch --quiet origin", { cwd: project.repo });
+  const fresh = (await readyTickets()).filter((k) => !n.keys.includes(k));
+  log(fresh.length ? `📬 New in Ready for QA: ${fresh.join(", ")}` : "No new tickets in Ready for QA");
+  n.keys.push(...fresh);
+  save();
+  return fresh.length;
+}
+const pollMs = () => n.options.pollMin * 60_000;
+
 async function curate() {
   if (!n.options.suite) return;
   const curated = new Set(n.suite.map((s: any) => s.key ?? s.ticket));
   for (const task of suiteTasks(n.laps, nightDir).filter((t) => !curated.has(t.key))) {
+    if (n.options.tirionMax !== undefined && n.suite.length >= n.options.tirionMax) return;
+    // New tickets come before suite work: a developer waiting on an urgent fix should not wait behind Tirion.
+    if (n.dutyUntil && Date.now() - lastCheck >= pollMs() && (await checkJira())) await testPending();
     log(`🔧 Tirion · ${task.kind === "bug" ? `bug reproduction for ${task.key}` : `coverage for ${task.ticket}`}`);
     let r: any;
     try {
@@ -197,15 +219,17 @@ if (!resuming) {
 for (;;) {
   await testPending();
   await curate();
-  if (!n.dutyUntil || Date.now() >= Date.parse(n.dutyUntil)) break;
-  const wait = Math.min(n.options.pollMin * 60_000, Date.parse(n.dutyUntil) - Date.now());
+  if (!n.dutyUntil) break;
+  const left = Date.parse(n.dutyUntil) - Date.now();
+  if (left <= 0) {
+    // Last look before going off duty, so a ticket moved during the final Tirion job is not missed.
+    if (await checkJira()) continue;
+    break;
+  }
+  const wait = Math.max(0, Math.min(pollMs() - (Date.now() - lastCheck), left));
   log(`🕯 On duty until ${n.dutyUntil.slice(11, 16)} UTC · next check for new Ready for QA tickets at ${new Date(Date.now() + wait).toISOString().slice(11, 16)} UTC`);
   await new Promise((r) => setTimeout(r, wait));
-  execSync("git fetch --quiet origin", { cwd: project.repo });
-  const fresh = (await readyTickets()).filter((k) => !n.keys.includes(k));
-  log(fresh.length ? `📬 New in Ready for QA: ${fresh.join(", ")}` : "No new tickets in Ready for QA");
-  n.keys.push(...fresh);
-  save();
+  await checkJira();
 }
 
 n.finished = now();
