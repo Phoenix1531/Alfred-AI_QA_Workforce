@@ -1,0 +1,752 @@
+{
+  "id": "night-2026-12-23T12-19-39-273Z",
+  "target": "flexfit",
+  "epoch": "alfred-night-20261223T121930Z",
+  "started": "2026-12-23T12:19:39.273Z",
+  "options": {
+    "suite": true,
+    "suitePr": false,
+    "pollMin": 10
+  },
+  "dutyUntil": "2026-12-23T18:19:39.273Z",
+  "keys": [
+    "KAN-4",
+    "KAN-6",
+    "KAN-7",
+    "KAN-8",
+    "KAN-9",
+    "KAN-24",
+    "KAN-25",
+    "KAN-26",
+    "KAN-27",
+    "KAN-28"
+  ],
+  "resumes": [
+    "2026-12-23T13:35:40.254Z"
+  ],
+  "laps": [
+    {
+      "ticket": "KAN-4",
+      "summary": "Members can cancel their own eligible class bookings",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-4",
+      "pr": {
+        "number": 1,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/1"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-36",
+          "created": true,
+          "scenario": "REG-CANCEL-RESTORES-CREDIT",
+          "verdict": "regression",
+          "title": "Credits are not returned to the membership when a member cancels an eligible booking",
+          "severity": "major"
+        }
+      ],
+      "investigation": {
+        "summary": "PR \"Simplify booking cancellation flow\" removes the credit-restoration logic from the cancel handler, so members who cancel 12+ hours ahead no longer get their credits back.",
+        "findings": [
+          {
+            "id": "REG-CANCEL-RESTORES-CREDIT",
+            "classification": "regression",
+            "severity": "major",
+            "title": "Credits are not returned to the membership when a member cancels an eligible booking",
+            "impact": "Every member who cancels a booking more than 12 hours before the class permanently loses the credits they paid for that class.",
+            "component": "src/server/routers/bookings.ts#cancel",
+            "suspectedCause": "The PR diff deletes the block in the cancel handler that looked up the booking's membership and incremented creditsRemaining by row.booking.creditsUsed, and the diff adds no replacement refund logic; the waitlist-promotion branch is left untouched, matching the observed status change with unchanged credits."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=1",
+        "analysedSha": "dfcb2a0d04cd466a9ce1441bc06f51b9d55cf7e3",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-CANCEL-RESTORES-CREDIT",
+          "title": "Cancelling an eligible booking restores its credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-4/head/REG-CANCEL-RESTORES-CREDIT/04-expectCredits.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_0ecae34f-14df-4c2c-968c-429515a47f3b",
+      "status": "succeeded",
+      "ms": 181750
+    },
+    {
+      "ticket": "KAN-6",
+      "summary": "Schedule page is stuck on \"Loading schedule...\"",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-6",
+      "pr": {
+        "number": 2,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/2"
+      },
+      "outcome": "passed",
+      "bugs": [],
+      "investigation": {
+        "summary": "QA ran every scenario for KAN-6 and none failed: the /schedule page fix (freezing the `from` timestamp so the classes.list query key stays stable) shows no regressions, pre-existing failures, flakiness or blocked runs, and no other changes were deployed alongside it.",
+        "findings": []
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=2",
+        "analysedSha": "be79d92205b7e5873c14d83b34d619a365d8821b",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "SAN-SCHEDULE-LOADS",
+          "title": "Class schedule loads for a member",
+          "base": "FAIL",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_ee5899f9-0986-41c7-bfef-d9f19bcc38df",
+      "status": "succeeded",
+      "ms": 64001
+    },
+    {
+      "ticket": "KAN-7",
+      "summary": "Search the class schedule by class, trainer or room",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-7",
+      "pr": {
+        "number": 3,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/3"
+      },
+      "outcome": "passed",
+      "bugs": [],
+      "investigation": {
+        "summary": "No scenarios failed on the PR, so there is nothing to investigate for KAN-7; the schedule search box, \"N of M upcoming classes\" count and no-match message all behave as specified.",
+        "findings": []
+      },
+      "sonar": {
+        "status": "NONE",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=3",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "SAN-SCHEDULE-LOADS",
+          "title": "Class schedule loads for a member",
+          "base": "FAIL",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_e907a84a-a1f1-4c5c-83f0-9b8c375372e1",
+      "status": "succeeded",
+      "ms": 63042
+    },
+    {
+      "ticket": "KAN-8",
+      "summary": "Make class booking faster",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-8",
+      "pr": {
+        "number": 4,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/4"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-37",
+          "created": true,
+          "scenario": "REG-NO-DUPLICATE-BOOKING",
+          "verdict": "regression",
+          "title": "Booking the same class a second time is accepted for the same member",
+          "severity": "critical"
+        }
+      ],
+      "investigation": {
+        "summary": "PR #4 removes the duplicate-booking guard in bookClass, so members can now book the same class twice, while an unrelated peak-pricing change on QA explains the extra credit deduction.",
+        "findings": [
+          {
+            "id": "REG-NO-DUPLICATE-BOOKING",
+            "classification": "regression",
+            "severity": "critical",
+            "title": "Booking the same class a second time is accepted for the same member",
+            "impact": "Members can be booked onto a class twice, taking a second seat and charging an extra credit despite the 'no duplicate booking' rule.",
+            "component": "src/server/services/booking-service.ts#bookClass",
+            "suspectedCause": "The PR diff deletes the existing-lookup block (the select on bookings filtered by classId, userId and status, followed by the CONFLICT throw) from bookClass, and adds no replacement uniqueness check, insert-time guard or constraint."
+          },
+          {
+            "id": "REG-BOOK-DEDUCTS-CREDIT",
+            "classification": "other-change",
+            "severity": "major",
+            "title": "A single 1-credit booking charges two credits from the membership",
+            "impact": "Members are overcharged by one credit on every booking made on the QA environment, so their remaining balance drops faster than the class price.",
+            "component": "src/lib/pricing.ts#isPeak",
+            "suspectedCause": "Branch pr/peak-hour-pricing, also deployed on QA, adds PEAK_EXTRA_CREDITS and a booking-service.ts change alongside an isPeak helper whose condition 'hour >= 17 || hour < 20' is true for every hour, so the peak surcharge is applied to all classes; the KAN-8 diff only removes a duplicate lookup and contains no credit-charging logic."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=4",
+        "analysedSha": "33c952e5d24f52c65a4ad3631744b9baedbdec46",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 5,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-8/head/REG-BOOK-DEDUCTS-CREDIT/05-expectCredits.png"
+        },
+        {
+          "id": "REG-NO-DUPLICATE-BOOKING",
+          "title": "A member cannot book the same class twice",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Booking \"Strength Basics\" a second time should be rejected",
+            "expected": "rejected",
+            "actual": "accepted (200)"
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-8/head/REG-NO-DUPLICATE-BOOKING/04-expectBookingRejected.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_d95db42d-e9ae-4992-9662-88ef52983653",
+      "status": "succeeded",
+      "ms": 179527
+    },
+    {
+      "ticket": "KAN-9",
+      "summary": "Polish the membership card on the dashboard",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-9",
+      "outcome": "no-pr",
+      "bugs": [],
+      "comparison": [],
+      "ms": 2665
+    },
+    {
+      "ticket": "KAN-24",
+      "summary": "Show remaining class credits in the top navigation",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-24",
+      "pr": {
+        "number": 5,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/5"
+      },
+      "outcome": "needs-review",
+      "bugs": [],
+      "investigation": {
+        "summary": "Both failures are not caused by the KAN-24 navigation badge change; they are explained by the concurrently deployed branch pr/peak-hour-pricing, which charges an extra credit on bookings so the balance drops by 2 instead of 1.",
+        "findings": [
+          {
+            "id": "REG-BOOK-DEDUCTS-CREDIT",
+            "classification": "other-change",
+            "severity": "major",
+            "title": "Booking a 1-credit class removes two credits instead of one",
+            "impact": "Members booking a peak-time class are silently charged an extra credit they never agreed to pay, so their remaining balance drops below the class price.",
+            "component": "",
+            "suspectedCause": "This PR's diff only adds a credits badge in src/components/NavBar.tsx and adds utils.members.profile.invalidate() after booking on /schedule; it does not touch credit deduction anywhere. The QA branch pr/peak-hour-pricing introduces PEAK_EXTRA_CREDITS = 1 in src/lib/pricing.ts and modifies src/server/services/booking-service.ts, so a class starting in the 17:00-20:00 UTC peak window costs 2 credits, matching the observed balance of 8 instead of 9."
+          },
+          {
+            "id": "REG-CANCEL-RESTORES-CREDIT",
+            "classification": "other-change",
+            "severity": "major",
+            "title": "Credit balance is already one short before cancellation, so a cancelled booking leaves the member short of their starting balance",
+            "impact": "Members who cancel a peak-time booking end up with one fewer credit than they started with, because the extra credit was taken at booking time.",
+            "component": "",
+            "suspectedCause": "The scenario failed at step 4 (the post-booking balance check, expected 9 but 8), before the cancel action ran, so the observed defect is the same over-deduction as in the booking scenario and originates in the same place: the branch pr/peak-hour-pricing adds PEAK_EXTRA_CREDITS = 1 in src/lib/pricing.ts and changes src/server/services/booking-service.ts, while this PR's diff only renders the badge and invalidates the members.profile query."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=5",
+        "analysedSha": "905a802df9b8e53b361f7947c2e04c4ad0e3fcd7",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 5,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-24/head/REG-BOOK-DEDUCTS-CREDIT/05-expectCredits.png"
+        },
+        {
+          "id": "REG-CANCEL-RESTORES-CREDIT",
+          "title": "Cancelling an eligible booking restores its credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-24/head/REG-CANCEL-RESTORES-CREDIT/04-expectCredits.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        },
+        {
+          "id": "SAN-SCHEDULE-LOADS",
+          "title": "Class schedule loads for a member",
+          "base": "FAIL",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_fbaeeecc-9fd7-4002-9944-9f2742a87601",
+      "status": "succeeded",
+      "ms": 218835
+    },
+    {
+      "ticket": "KAN-25",
+      "summary": "Show the free cancellation deadline on upcoming bookings",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-25",
+      "pr": {
+        "number": 6,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/6"
+      },
+      "outcome": "error",
+      "error": "Omega run workflow_run_2e02a8e9-92f4-4243-ae49-6d6448f54abd ended failed without a result",
+      "bugs": [],
+      "comparison": [],
+      "ms": 20852
+    },
+    {
+      "ticket": "KAN-26",
+      "summary": "Show the price per class on membership plans",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-26",
+      "pr": {
+        "number": 7,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/7"
+      },
+      "outcome": "needs-review",
+      "bugs": [],
+      "investigation": {
+        "summary": "The single failing scenario is not caused by KAN-26: the plans-page per-class price change touches no booking logic, while the peak-hour pricing PR deployed alongside it appears to charge an extra credit on peak-time bookings.",
+        "findings": [
+          {
+            "id": "REG-BOOK-DEDUCTS-CREDIT",
+            "classification": "other-change",
+            "severity": "major",
+            "title": "Booking one 1-credit class deducts two credits from the member's balance",
+            "impact": "Members who book a class in the peak window lose an extra credit beyond the advertised 1 credit per class, so their balance drops faster than the plan they purchased.",
+            "component": "",
+            "suspectedCause": "This ticket's diff only adds a per-class price line in src/app/plans/page.tsx and changes no booking or credit logic. The QA environment also contains branch pr/peak-hour-pricing, whose diff adds PEAK_EXTRA_CREDITS = 1 in src/lib/pricing.ts and modifies src/server/services/booking-service.ts, which is consistent with the observed 2-credit drop (expected 9, actual 8) for a class starting inside the 17:00-20:00 UTC peak window."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=7",
+        "analysedSha": "3bc9108d62c73b2a78f7586eb54ecbc76ce02268",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 5,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-26/head/REG-BOOK-DEDUCTS-CREDIT/05-expectCredits.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_d847b52a-d146-4e02-bef9-e6971a677f6c",
+      "status": "succeeded",
+      "ms": 97476
+    },
+    {
+      "ticket": "KAN-27",
+      "summary": "Peak-hour classes cost one extra credit",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-27",
+      "pr": {
+        "number": 8,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/8"
+      },
+      "outcome": "failed",
+      "bugs": [
+        {
+          "key": "KAN-38",
+          "created": true,
+          "scenario": "REG-BOOK-DEDUCTS-CREDIT",
+          "verdict": "regression",
+          "title": "Booking a 1-credit class deducts 2 credits, so off-peak classes are charged the peak surcharge",
+          "severity": "critical"
+        },
+        {
+          "key": "KAN-39",
+          "created": true,
+          "scenario": "REG-CANCEL-RESTORES-CREDIT",
+          "verdict": "regression",
+          "title": "Cancelling a booking does not return the member to their starting credit balance because the booking already over-charged one credit",
+          "severity": "major"
+        }
+      ],
+      "investigation": {
+        "summary": "PR #8 (KAN-27) charges the peak surcharge on every class because isPeak() uses `hour >= 17 || hour < 20`, which is true for all hours, so members are billed 2 credits for a 1-credit class.",
+        "findings": [
+          {
+            "id": "REG-BOOK-DEDUCTS-CREDIT",
+            "classification": "regression",
+            "severity": "critical",
+            "title": "Booking a 1-credit class deducts 2 credits, so off-peak classes are charged the peak surcharge",
+            "impact": "Every member booking any class, peak or off-peak, loses one credit more than the class's advertised cost, which can block bookings for members with few credits.",
+            "component": "src/lib/pricing.ts#isPeak",
+            "suspectedCause": "The new isPeak() in src/lib/pricing.ts returns `hour >= 17 || hour < 20`, an OR expression that evaluates to true for every hour of the day (an hour is either >= 17 or < 20), so creditCostFor() always adds PEAK_EXTRA_CREDITS and bookClass subtracts creditCost + 1 from creditsRemaining instead of creditCost."
+          },
+          {
+            "id": "REG-CANCEL-RESTORES-CREDIT",
+            "classification": "regression",
+            "severity": "major",
+            "title": "Cancelling a booking does not return the member to their starting credit balance because the booking already over-charged one credit",
+            "impact": "Members who cancel a 1-credit class still end up with 8 credits instead of their original 9, so a cancellation leaves them permanently one credit short.",
+            "component": "src/lib/pricing.ts#creditCostFor",
+            "suspectedCause": "The scenario fails at step 4 (credits equal before - 1) with 8 instead of 9, i.e. before the cancellation step is reached, and the deduction uses cost = creditCostFor(cls), which adds the extra credit because isPeak() is true for all hours. The cancel path itself was not exercised by this run, so the evidence points at the surcharge calculation rather than at cancellation."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "OK",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=8",
+        "analysedSha": "870f6db202ba462c3f75890cbc1b75e47c2546a2",
+        "failedConditions": [],
+        "issues": []
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 5,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-27/head/REG-BOOK-DEDUCTS-CREDIT/05-expectCredits.png"
+        },
+        {
+          "id": "REG-CANCEL-RESTORES-CREDIT",
+          "title": "Cancelling an eligible booking restores its credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-27/head/REG-CANCEL-RESTORES-CREDIT/04-expectCredits.png"
+        },
+        {
+          "id": "SAN-MEMBER-LOGIN",
+          "title": "Member can log in and see their membership",
+          "base": "PASS",
+          "head": "PASS",
+          "verdict": "ok"
+        },
+        {
+          "id": "SAN-SCHEDULE-LOADS",
+          "title": "Class schedule loads for a member",
+          "base": "FAIL",
+          "head": "PASS",
+          "verdict": "ok"
+        }
+      ],
+      "omegaRun": "workflow_run_c43249bf-0501-4de9-89d3-2f3fef9e29ce",
+      "status": "succeeded",
+      "ms": 282106
+    },
+    {
+      "ticket": "KAN-28",
+      "summary": "Kiosk shows members a check-in code for the front desk",
+      "url": "https://flexfit67.atlassian.net/browse/KAN-28",
+      "pr": {
+        "number": 9,
+        "url": "https://github.com/Phoenix1531/flexfit-studio/pull/9"
+      },
+      "outcome": "failed",
+      "bugs": [],
+      "investigation": {
+        "summary": "KAN-28's new kiosk verification accepts any code as valid, and the three booking regressions seen on QA trace to the peak-hour-pricing and fast-booking PRs rather than this change.",
+        "findings": [
+          {
+            "id": "KAN-28-VERIFY-ANY-CODE-ACCEPTED",
+            "classification": "product-defect",
+            "severity": "major",
+            "title": "Any 6-digit code is accepted at the kiosk as a valid check-in code",
+            "impact": "Front-desk staff get a \"Code accepted\" confirmation for a wrong code, so the identity check the kiosk is meant to perform never fails; the \"Invalid or expired code\" message can never appear (acceptance criteria 2 and 3).",
+            "component": "src/server/routers/bookings.ts#verifyCheckinCode",
+            "suspectedCause": "The PR diff's verifyCheckinCode computes validity as `entry.code.trim() === entry.code.trim()`, comparing the stored code with itself and never against the submitted `input.code`, so the submitted code is ignored while an unexpired entry exists (Sonar flags the identical sub-expressions at src/server/routers/bookings.ts:37)."
+          },
+          {
+            "id": "REG-NO-DUPLICATE-BOOKING",
+            "classification": "other-change",
+            "severity": "major",
+            "title": "A member can book the same class twice",
+            "impact": "Members hold duplicate bookings for one class, inflating capacity and credit usage and corrupting waitlist behaviour.",
+            "component": "src/server/services/booking-service.ts#bookClass",
+            "suspectedCause": "The pr/fast-booking diff removes the existing-booking lookup (`const existing = ...`) from bookClass, so the duplicate guard no longer runs; this PR's diff only adds the check-in code mutations and kiosk UI and does not touch booking creation."
+          },
+          {
+            "id": "REG-BOOK-DEDUCTS-CREDIT",
+            "classification": "other-change",
+            "severity": "major",
+            "title": "Booking a 1-credit class deducts two credits",
+            "impact": "Every member is charged one credit too many per booking, and balances drain twice as fast as advertised.",
+            "component": "src/server/services/booking-service.ts#bookClass",
+            "suspectedCause": "The pr/peak-hour-pricing diff routes booking cost through creditCostFor/isPeak, and its isPeak returns `hour >= 17 || hour < 20`, which is true for every hour, so PEAK_EXTRA_CREDITS is added to every class; this PR's diff does not modify credit handling."
+          },
+          {
+            "id": "REG-CANCEL-RESTORES-CREDIT",
+            "classification": "other-change",
+            "severity": "major",
+            "title": "After booking and cancelling, the member's credit balance stays one lower than before",
+            "impact": "Members lose credits that a cancel is supposed to return, and the scenario already fails at the post-booking balance check before cancelling is even exercised.",
+            "component": "src/server/services/booking-service.ts#bookClass",
+            "suspectedCause": "The observed failure is at step 4 (balance after booking is 8 instead of 9), which matches the pr/peak-hour-pricing isPeak expression `hour >= 17 || hour < 20` adding an extra credit to every booking; this PR's diff contains no booking or cancellation logic."
+          }
+        ]
+      },
+      "sonar": {
+        "status": "ERROR",
+        "url": "https://sonarcloud.io/summary/new_code?id=Phoenix1531_flexfit-studio&pullRequest=9",
+        "analysedSha": "be4211cba0474bcca4fb4eec004468c472451d91",
+        "failedConditions": [
+          {
+            "metric": "new_reliability_rating",
+            "actual": "3",
+            "threshold": "1"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "MAJOR",
+            "type": "CODE_SMELL",
+            "message": "Use 'Number.isNaN()' to check for 'NaN' value",
+            "where": "src/server/routers/bookings.ts:37",
+            "rule": "typescript:S6679"
+          },
+          {
+            "severity": "MAJOR",
+            "type": "BUG",
+            "message": "Correct one of the identical sub-expressions on both sides of operator \"===\"",
+            "where": "src/server/routers/bookings.ts:37",
+            "rule": "typescript:S1764"
+          }
+        ]
+      },
+      "comparison": [
+        {
+          "id": "REG-BOOK-DEDUCTS-CREDIT",
+          "title": "Booking a 1-credit class deducts one credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 5,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-28/head/REG-BOOK-DEDUCTS-CREDIT/05-expectCredits.png"
+        },
+        {
+          "id": "REG-CANCEL-RESTORES-CREDIT",
+          "title": "Cancelling an eligible booking restores its credit",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Credits should be 9",
+            "expected": 9,
+            "actual": 8
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-28/head/REG-CANCEL-RESTORES-CREDIT/04-expectCredits.png"
+        },
+        {
+          "id": "REG-NO-DUPLICATE-BOOKING",
+          "title": "A member cannot book the same class twice",
+          "base": "PASS",
+          "head": "FAIL",
+          "verdict": "regression",
+          "failure": {
+            "step": 4,
+            "message": "Booking \"Strength Basics\" a second time should be rejected",
+            "expected": "rejected",
+            "actual": "accepted (200)"
+          },
+          "screenshot": "/home/arjun/Desktop/projects/Alfred-AI_QA_Workforce/runs/night-2026-12-23T12-19-39-273Z/KAN-28/head/REG-NO-DUPLICATE-BOOKING/04-expectBookingRejected.png"
+        }
+      ],
+      "omegaRun": "workflow_run_e9eac1aa-6bdd-4bdf-ac5f-bbbd02e80179",
+      "status": "succeeded",
+      "ms": 304409
+    }
+  ],
+  "suite": [
+    {
+      "ticket": "KAN-4",
+      "key": "KAN-36",
+      "omegaRun": "workflow_run_b0b975c2-ee95-4b77-b426-7500fb7f7807",
+      "status": "validated",
+      "kind": "bug",
+      "bug": "KAN-36",
+      "scenarios": [
+        "REG-CANCEL-REFUNDS-ONE-CREDIT"
+      ],
+      "branch": "alfred/suite-KAN-36-2026-12-23",
+      "tirion": "{\"scenarios\":[\"REG-CANCEL-REFUNDS-ONE-CREDIT\"],\"notes\":\"Added one scenario that snapshots credits after booking and asserts cancellation adds exactly one credit back, differing from REG-CANCEL-RESTORES-CREDIT in action order and comparison value. Registered its id under feature booking-cancellation in product-profile.yaml. Verified on QA: FAIL at step 6 with assertion 'Credits should be 9' (expected 9, actual 8); all preceding steps passed, so it is a genuine assertion failure, not BLOCKED. Should pass on staging where the refund code is intact. No commit made. Note: the QA run required an escalated shell call because the default sandbox refused network access and tsx IPC socket creation; the initial attempts did not execute the scenario.\"}"
+    },
+    {
+      "ticket": "KAN-8",
+      "key": "KAN-37",
+      "omegaRun": "workflow_run_cd8ef1a9-f2cf-458d-99ff-ced6bdd41dbb",
+      "status": "validated",
+      "kind": "bug",
+      "bug": "KAN-37",
+      "scenarios": [
+        "REG-NO-DUPLICATE-AFTER-CANCEL"
+      ],
+      "branch": "alfred/suite-KAN-37-2026-12-23",
+      "tirion": "{\"scenarios\": [\"REG-NO-DUPLICATE-AFTER-CANCEL\"], \"notes\": \"Added qa/targets/flexfit/scenarios/regression/no-duplicate-after-cancel.yaml exercising a different path: book, cancel, rebook, then verify a second rebooking is rejected. Registered the id under feature class-booking in product-profile.yaml. QA run fails with assertion at step 6: Booking \\\"Sunrise Yoga\\\" a second time should be rejected (not BLOCKED); the guard check reads cancelled status before rebooking and should pass on staging where the duplicate guard exists. Did not commit.\"}"
+    },
+    {
+      "ticket": "KAN-7",
+      "key": "KAN-7",
+      "omegaRun": "workflow_run_bb93a9ed-6002-4567-9b8e-5c72e64564c3",
+      "status": "validated",
+      "kind": "coverage",
+      "scenarios": [
+        "REG-SCHEDULE-SEARCH-EMPTY",
+        "REG-SCHEDULE-SEARCH-FILTERS"
+      ],
+      "branch": "alfred/suite-KAN-7-2026-12-23",
+      "tirion": "{\"scenarios\":[\"REG-SCHEDULE-SEARCH-FILTERS\",\"REG-SCHEDULE-SEARCH-EMPTY\"],\"notes\":\"Both scenarios PASS on QA (evidence: runs/2026-12-23T12-36-05-024Z). They cover class/trainer/room filtering, case-insensitivity via seed-data queries, the 'N of M upcoming classes' count, the no-match message, and whitespace-only search resetting to the full schedule. IDs are registered under class-schedule in product-profile.yaml. No commit was made. The QA runner needed escalated shell permissions for network access and its tsx IPC socket.\"}"
+    },
+    {
+      "ticket": "KAN-6",
+      "key": "KAN-6",
+      "omegaRun": "workflow_run_a1016918-5da5-4a9d-a8a5-6ece56a2d8e1",
+      "status": "validated",
+      "kind": "coverage",
+      "scenarios": [
+        "REG-SCHEDULE-LISTS-UPCOMING",
+        "REG-SCHEDULE-STABLE-QUERY-KEY"
+      ],
+      "branch": "alfred/suite-KAN-6-2026-12-23",
+      "tirion": "{\"scenarios\":[\"REG-SCHEDULE-LISTS-UPCOMING\",\"REG-SCHEDULE-STABLE-QUERY-KEY\"],\"notes\":\"Added two regression scenarios (one per AC), registered both ids under class-schedule in product-profile.yaml, and verified both PASS against QA. The initial run was blocked by the sandbox's network/IPC restrictions; reran with escalated shell permissions. Changes are not committed.\"}"
+    },
+    {
+      "ticket": "KAN-27",
+      "key": "KAN-38",
+      "omegaRun": "workflow_run_9cf63685-8d4d-4c6d-bf62-711e16625f3d",
+      "status": "validated",
+      "kind": "bug",
+      "bug": "KAN-38",
+      "scenarios": [
+        "REG-BOOK-SEARCH-CREDIT-CHARGE"
+      ],
+      "branch": "alfred/suite-KAN-38-2026-12-23",
+      "tirion": "{\"scenarios\": [\"REG-BOOK-SEARCH-CREDIT-CHARGE\"], \"notes\": \"Added one scenario that checks the credit balance after booking before checking booking status, then registered its id under class-booking in product-profile.yaml. Verified FAIL on QA with assertion 'Credits should be 9' and PASS on staging; no commit made.\"}"
+    },
+    {
+      "ticket": "KAN-27",
+      "key": "KAN-39",
+      "omegaRun": "workflow_run_a8df6263-00e4-4e1a-ad7a-e6fb70d9809d",
+      "status": "validated",
+      "kind": "bug",
+      "bug": "KAN-39",
+      "scenarios": [
+        "REG-TWO-BOOKINGS-DEDUCT-TWO-CREDITS"
+      ],
+      "branch": "alfred/suite-KAN-39-2026-12-23",
+      "tirion": "{\"scenarios\":[\"REG-TWO-BOOKINGS-DEDUCT-TWO-CREDITS\"],\"notes\":\"Added a two-booking regression scenario: two separate 1-credit bookings must deduct exactly two credits. This differs from REG-CANCEL-RESTORES-CREDIT in path and value, exercises the same overcharge defect without cancellation, and is registered under feature class-booking. QA run failed with an assertion at step 7 (expected 8 credits, actual 7), not BLOCKED, confirming it catches the defect; on staging, where bookings charge 1 credit each, the balance is 8 and the scenario passes. No commit made.\"}"
+    }
+  ],
+  "issues": [
+    {
+      "at": "2026-12-23T13:35:40.254Z",
+      "kind": "interrupted",
+      "message": "The run was interrupted and restarted; continuing from the last saved step (5/5 tickets were already done)."
+    },
+    {
+      "at": "2026-12-23T17:16:04.848Z",
+      "kind": "error",
+      "key": "KAN-25",
+      "message": "Testing failed with an error, ticket left in Ready for QA: Omega run workflow_run_2e02a8e9-92f4-4243-ae49-6d6448f54abd ended failed without a result"
+    }
+  ],
+  "finished": "2026-12-23T18:19:43.175Z",
+  "jiraReport": {
+    "key": "KAN-40",
+    "url": "https://flexfit67.atlassian.net/browse/KAN-40"
+  }
+}
