@@ -152,6 +152,14 @@ flowchart LR
 
 ## Run Alfred
 
+> **Using Alfred on your own app?** This branch is the hackathon submission, wired to the FlexFit demo.
+> The plug-and-play version (any repo, Jira · Azure DevOps · GitHub Issues · Linear, Vercel/Netlify/Cloudflare
+> previews, Slack/Teams reports, `alfred init`/`map`/`onboard`) and its full setup and configuration guide live on the
+> [`plug-and-play` branch](https://github.com/Phoenix1531/Alfred-AI_QA_Workforce/tree/plug-and-play#use-alfred-on-your-repo)
+> ([pull request #1](https://github.com/Phoenix1531/Alfred-AI_QA_Workforce/pull/1)).
+
+The hackathon setup:
+
 ```bash
 pnpm install && pnpm exec playwright install chromium
 cp .env.example .env                 # model, Jira, SonarQube, reset token
