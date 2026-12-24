@@ -4,25 +4,26 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "qa": "tsx src/qa/run.ts",
     "alfred": "tsx src/cli.ts",
-    "alfred:night": "tsx src/night.ts",
-    "alfred:report": "tsx src/report.ts",
-    "jira:check": "tsx src/integrations/jira-check.ts",
-    "seed:demo": "tsx scripts/seed-demo.ts",
     "typecheck": "tsc --noEmit",
-    "alfred:install-service": "tsx scripts/install-service.ts",
-    "alfred:curate": "tsx scripts/curate.ts",
-    "alfred:nightly": "tsx scripts/nightly.ts"
+    "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.7.0",
     "playwright": "^1.66.1",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "tsx": "^4.23.16",
     "typescript": "^7.1.2"
-  }
+  },
+  "bin": {
+    "alfred": "bin/alfred.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills"
+  ]
 }

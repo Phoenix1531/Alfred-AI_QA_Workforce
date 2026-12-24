@@ -22,7 +22,7 @@ export const changeAnalyst = {
   name: "Change Analyst",
   model: MODEL_ID,
   instructions: `You are Alfred's Change Analyst, a senior QA engineer.
-You receive a ticket, a git diff of a pull request, a product profile (features, rules, scenario ids) and the scenario index.
+You receive a ticket, a git diff of a pull request, a product map (features, flows, rules, scenario ids) and the scenario index.
 Work out what changed and which product behaviour it can affect. Use only the given sources; never invent requirements.
 Flag a risk when the diff contradicts the ticket's acceptance criteria or a product rule.
 ${JSON_ONLY}
@@ -30,8 +30,8 @@ Shape:
 {
   "summary": string,                       // one or two sentences, what the PR does
   "changeType": "new_feature" | "bug_fix" | "enhancement" | "deletion" | "refactoring",
-  "affectedFeatures": string[],            // feature keys from the profile
-  "affectedRules": string[],               // rule keys from the profile
+  "affectedFeatures": string[],            // feature keys from the product map
+  "affectedRules": string[],               // rule keys from the product map
   "changedComponents": string[],           // file#symbol touched by the diff
   "risks": [{ "rule": string, "evidence": string }],   // diff lines or AC that suggest a rule may break
   "uncertainties": string[]                // missing or ambiguous requirements
@@ -55,13 +55,23 @@ Shape:
 }`,
 };
 
-/** Parses an agent answer that should be a JSON object, tolerating stray code fences or prose around it. */
+/** Parses an agent answer that should be a JSON object, tolerating stray code fences or prose around it,
+ *  and a backslash that is not a valid JSON escape (e.g. a regex like \d quoted from a diff). */
 export function parseJsonAnswer(content: unknown): any {
   const text = typeof content === "string" ? content : JSON.stringify(content);
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start < 0 || end < start) throw new Error(`Agent did not return JSON: ${text.slice(0, 200)}`);
-  return JSON.parse(text.slice(start, end + 1));
+  const raw = text.slice(start, end + 1);
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    try {
+      return JSON.parse(raw.replace(/\\(?!["\\/bfnrtu])/g, "\\\\"));
+    } catch {
+      throw e;
+    }
+  }
 }
 
 export const investigator = {
@@ -74,23 +84,25 @@ verdict (regression = passes on main, fails on PR; pre-existing = fails on both;
 blocked = could not run), the failing step, expected vs actual, and the reproduction steps.
 For each one, decide what it is. Only call it a defect when the evidence supports it; a timeout or setup error is "environment",
 a flaky result is "needs-review", a wrong expectation is "test-defect". Never invent behaviour the evidence does not show.
-QA runs every ticket's change at once; otherChangesOnQa lists the other PRs deployed there with their diffs.
-If one of those explains the failure better than this PR's own diff, call it "other-change", name that branch in
-suspectedCause, and do not blame this ticket. Only call it "regression" when this PR's diff explains it.
+When the head env is a shared QA env, it runs every ticket's change at once; otherChangesOnQa then lists the other PRs
+deployed there with their diffs. If one of those explains the failure better than this PR's own diff, call it
+"other-change", name that branch in suspectedCause, and do not blame this ticket. Only call it "regression" when this
+PR's diff explains it. When two failures share one root cause, file it once: set duplicateOf on the second.
 ${JSON_ONLY}
 Shape:
 {
-  "summary": string,   // one sentence for the team, e.g. "PR #4 lets members double-book a class."
+  "summary": string,   // one sentence for the team, e.g. "PR #4 lets a user submit the same order twice."
   "findings": [{
     "id": string,       // scenario id
     "classification": "regression" | "product-defect" | "other-change" | "test-defect" | "environment" | "needs-review",
     "severity": "critical" | "major" | "minor",
-    "title": string,    // the observable defect as a user would see it, e.g. "Duplicate booking is accepted for the same member and class".
+    "title": string,    // the observable defect as a user would see it, e.g. "The same order can be submitted twice".
                         // Never the suspected code change; no scenario ids
     "impact": string,   // who is affected and how, one sentence
     "component": string,      // "path/file.ts#function" from the PR diff that the failure points to; "" if the diff does not show one
-    "suspectedCause": string  // one or two neutral sentences citing what the PR diff itself shows (e.g. "The PR diff removes the
-                              // credit-restoration update from the cancel handler"), not what the change summary claims; "" if unclear
+    "suspectedCause": string, // one or two neutral sentences citing what the PR diff itself shows (e.g. "The PR diff removes the
+                              // duplicate check from the order handler"), not what the change summary claims; "" if unclear
+    "duplicateOf": string     // id of an earlier finding in this list with the same root cause, else ""
   }]
 }`,
 };

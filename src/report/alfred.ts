@@ -1,21 +1,23 @@
 // Alfred theme: the nightly QA report in plain words on a dark, Batcave-like page.
 // The theme lives in colour, type and the crest only; every heading and status reads plainly for people and agents.
-import { duration, esc, hhmm, keyLinker, longDate, shortSha, type Model } from "./model.js";
+import { duration, esc, hhmm, keyLinker, longDate, shortSha, type Model, type Words } from "./model.js";
 
 let K: (key: string) => string = esc;
+let W: Words; // the team's own names for states and branches, set per render
+const QA = () => (W.mode === "per-pr" ? "the PR preview" : "QA");
 
-const RESULT: Record<string, { label: string; cls: string }> = {
-  passed: { label: "Passed — moved to Done", cls: "ok" },
-  failed: { label: "Failed — back to In Progress", cls: "bad" },
-  "needs-review": { label: "Needs review — left in Ready for QA", cls: "warn" },
+const RESULT = (): Record<string, { label: string; cls: string }> => ({
+  passed: { label: `Passed — moved to ${W.passed}`, cls: "ok" },
+  failed: { label: `Failed — back to ${W.failed}`, cls: "bad" },
+  "needs-review": { label: `Needs review — left in ${W.ready}`, cls: "warn" },
   "no-pr": { label: "Not tested — no pull request linked", cls: "off" },
-  "not-deployed": { label: "Not tested — PR not deployed to QA", cls: "off" },
+  "not-deployed": { label: `Not tested — PR not ready on ${QA()}`, cls: "off" },
   error: { label: "Run error — not judged", cls: "warn" },
-};
+});
 const VERDICT: Record<string, string> = {
   ok: "Passed",
   regression: "Regression",
-  "pre-existing": "Already broken on main",
+  "pre-existing": "Already broken on the base branch",
   flaky: "Flaky",
   blocked: "Blocked",
   "needs-review": "Needs review",
@@ -59,28 +61,28 @@ function summary(m: Model) {
   if (review) parts.push(`${review} need${review === 1 ? "s" : ""} review`);
   const waiting = [
     n("no-pr") ? `${plural(n("no-pr"), "ticket")} ${n("no-pr") === 1 ? "is" : "are"} awaiting a PR` : "",
-    n("not-deployed") ? `${plural(n("not-deployed"), "ticket")} ${n("not-deployed") === 1 ? "is" : "are"} not deployed to QA` : "",
+    n("not-deployed") ? `${plural(n("not-deployed"), "ticket")} ${n("not-deployed") === 1 ? "is" : "are"} not ready on ${QA()}` : "",
   ].filter(Boolean);
   const sentence = `${tested.length === 1 ? "One change was" : `${tested.length} changes were`} verified against staging: ${parts.join(", ")}.${waiting.length ? ` ${waiting.join(" and ").replace(/^./, (c) => c.toUpperCase())}.` : ""}`;
   const stats: [string, string, string][] = [
-    [`${tested.length}/${m.tickets.length}`, "Tickets tested", "Jira tickets in Ready for QA"],
-    [`${okScenarios}/${scenarios.length}`, "Test scenarios passed", "individual browser scenarios on QA"],
+    [`${tested.length}/${m.tickets.length}`, "Tickets tested", `${W.tracker} tickets in ${W.ready}`],
+    [`${okScenarios}/${scenarios.length}`, "Test scenarios passed", `individual browser scenarios on ${QA()}`],
     [String(regressions.length), "Verified regressions", "reproduced on a clean rerun"],
     [human(new Date(m.finished).getTime() - new Date(m.started).getTime()), "Total QA runtime", `${hhmm(m.started)} – ${hhmm(m.finished)}`],
   ];
   const others: string[] = [];
-  for (const b of m.bugs.filter((b) => b.verdict !== "regression")) others.push(`${K(b.key)} ${esc(b.title)} — already broken on main`);
+  for (const b of m.bugs.filter((b) => b.verdict !== "regression")) others.push(`${K(b.key)} ${esc(b.title)} — already broken on ${esc(W.base)}`);
   for (const t of sonarFailed) others.push(`${K(t.key)} PR #${t.pr?.number} fails the SonarQube quality gate`);
   for (const t of m.tickets) {
     if (t.outcome === "needs-review")
       others.push(`${K(t.key)} needs a human review: ${esc(t.scenarios.filter((s) => s.verdict !== "ok").map((s) => `${s.id} ${VERDICT[s.verdict] ?? s.verdict}`).join(", ") || "unclear result")}`);
     if (t.outcome === "error") others.push(`${K(t.key)} could not be tested: ${esc(t.error ?? "run error")}`);
     if (t.outcome === "no-pr") others.push(`${K(t.key)} has no linked pull request`);
-    if (t.outcome === "not-deployed") others.push(`${K(t.key)} PR #${t.pr?.number} is not deployed to QA yet`);
+    if (t.outcome === "not-deployed") others.push(`${K(t.key)} PR #${t.pr?.number} is not ready on ${QA()} yet`);
   }
   return `<section id="summary" class="summary">
     <p class="greet">${greeting}</p>
-    <p class="brief">Your ${esc(m.target === "flexfit" ? "FlexFit" : String(m.target))} QA briefing · ${esc(longDate(m.started))}</p>
+    <p class="brief">Your ${esc(W.app)} QA briefing · ${esc(longDate(m.started))}</p>
     <p class="status ${action ? "act" : "clear"}">${action ? "Action required" : "All clear"}</p>
     <h1>${headline}</h1>
     <p class="lede">${sentence}</p>
@@ -105,7 +107,7 @@ function tickets(m: Model) {
     <thead><tr><th>Ticket</th><th>Title</th><th>PR</th><th>Result</th><th>Tests</th><th class="r">Time</th></tr></thead><tbody>
     ${rows
       .map((t) => {
-        const r = RESULT[t.outcome] ?? { label: t.outcome, cls: "off" };
+        const r = RESULT()[t.outcome] ?? { label: t.outcome, cls: "off" };
         const passed = t.scenarios.filter((s) => s.verdict === "ok").length;
         return `<tr><td class="mono">${K(t.key)}</td><td>${esc(t.summary)}</td>
           <td class="mono">${t.pr ? `<a href="${esc(t.pr.url)}" target="_blank" rel="noopener">#${t.pr.number}</a>` : "—"}</td>
@@ -123,17 +125,17 @@ function bug(b: Model["bugs"][number]) {
   return `<article class="bug" id="${esc(b.key)}">
     <header><span class="mono">${K(b.key)}</span><span class="sev">${esc(b.severity)}</span><span class="muted">from ${K(b.ticket)}${b.pr ? `, PR #${b.pr}` : ""} · ${esc(b.scenario)}</span></header>
     <h3>${esc(b.title)}</h3>
-    <p>${regression ? `Passes on staging (<span class="mono">${shortSha(b.shas?.base)}</span>), fails on QA (<span class="mono">${shortSha(b.shas?.head)}</span>). The failure repeated on a clean rerun.` : "Fails on staging and on QA alike: already broken on main, not caused by this PR."}${b.impact ? ` ${esc(b.impact)}` : ""}</p>
+    <p>${regression ? `Passes on staging (<span class="mono">${shortSha(b.shas?.base)}</span>), fails on ${QA()} (<span class="mono">${shortSha(b.shas?.head)}</span>). The failure repeated on a clean rerun.` : "Fails on staging and on QA alike: already broken on main, not caused by this PR."}${b.impact ? ` ${esc(b.impact)}` : ""}</p>
     <div class="cols">
       <div>${b.steps.length ? `<h4>Steps to reproduce</h4><ol>${b.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}</div>
       <div>${b.failure ? `<h4>Expected vs actual</h4><dl class="ev"><dt>Step ${b.failure.step}</dt><dd>${esc(b.failure.message)}</dd><dt>Expected</dt><dd class="mono">${esc(JSON.stringify(b.failure.expected))}</dd><dt>Actual</dt><dd class="mono bad-t">${esc(JSON.stringify(b.failure.actual))}</dd></dl>` : ""}
       ${b.cause || b.component ? `<h4>Likely cause <span class="conf ${b.confidence}">${b.confidence} confidence</span></h4>
         ${b.component ? `<p><code>${esc(b.component)}</code></p>` : ""}${b.cause ? `<p>${esc(b.cause)}</p>` : ""}
-        <p class="evid">${regression ? "Reproduces on QA on a clean rerun and passes on staging." : "Fails on staging and QA alike."}${
+        <p class="evid">${regression ? `Reproduces on ${QA()} on a clean rerun and passes on staging.` : `Fails on staging and ${QA()} alike.`}${
           b.evidence ? ` The PR changes <a href="${esc(b.evidence.url)}" target="_blank" rel="noopener"><code>${esc(b.evidence.file)}</code>${b.evidence.lines ? `, lines ${b.evidence.lines}` : ""}</a> (−${b.evidence.removed} +${b.evidence.added}).` : ""
         }</p>` : ""}</div>
     </div>
-    ${b.screenshot ? `<div class="shots">${shot(b.baseScreenshot, `Staging · step ${b.failure?.step ?? ""}`)}${shot(b.screenshot, `QA · step ${b.failure?.step ?? ""}`)}</div>` : ""}
+    ${b.screenshot ? `<div class="shots">${shot(b.baseScreenshot, `Staging · step ${b.failure?.step ?? ""}`)}${shot(b.screenshot, `${W.mode === "per-pr" ? "Preview" : "QA"} · step ${b.failure?.step ?? ""}`)}</div>` : ""}
   </article>`;
 }
 
@@ -155,7 +157,7 @@ function quality(m: Model) {
 
 function suite(m: Model) {
   if (!m.suite.length) return "";
-  return `<section id="suite"><h2>New regression tests <small>written by Tirion; coverage tests must pass on QA, bug reproductions must fail on QA and pass on staging</small></h2><table class="grid"><tbody>
+  return `<section id="suite"><h2>New regression tests <small>written by Tirion; coverage tests must pass on ${QA()}, bug reproductions must fail on ${QA()} and pass on staging</small></h2><table class="grid"><tbody>
     ${m.suite
       .map(
         (s) => `<tr><td class="mono">${s.kind === "bug" && s.bug ? `${K(s.bug)}<div class="sub">bug reproduction</div>` : `${K(s.ticket)}<div class="sub">coverage</div>`}</td><td>${s.scenarios?.length ? s.scenarios.map((id) => `<span class="mono">${esc(id)}</span>`).join("<br>") : `<span class="muted">None kept${s.reason ? `: ${esc(s.reason)}` : ""}</span>`}</td>
@@ -176,12 +178,12 @@ function knowledge(m: Model) {
     ${areas.length ? `<h4>Product areas exercised</h4><ul class="plainlist">${areas.map((t) => `<li>${K(t.key)} ${t.features.map((f) => esc(area(f))).join(", ")}${t.rules.length ? ` <span class="muted">→ ${t.rules.map((r) => esc(area(r))).join(", ")}</span>` : ""}</li>`).join("")}</ul>` : ""}
     ${added.length ? `<h4>Scenarios added</h4><ul class="plainlist">${added.map((id) => `<li class="mono">${esc(id)}</li>`).join("")}</ul>` : ""}
     ${gaps.length ? `<h4>Coverage gaps recorded</h4><ul class="plainlist">${gaps.slice(0, 8).map((g) => `<li>${K(g.ticket)} ${esc(g.criterion)}</li>`).join("")}${gaps.length > 8 ? `<li class="muted">and ${gaps.length - 8} more</li>` : ""}</ul>` : ""}
-    <p class="note">Scenarios count as added only after they pass on QA. Gaps are acceptance criteria no existing scenario covers; they feed the next suite update.</p>
+    <p class="note">Scenarios count as added only after they pass on ${QA()}. Gaps are acceptance criteria no existing scenario covers; they feed the next suite update.</p>
   </section>`;
 }
 
 function selfReport(m: Model) {
-  const label: Record<string, string> = { interrupted: "Interrupted", error: "Run error", tirion: "Tirion", jira: "Jira", flaky: "Flaky test", blocked: "Blocked test", sonar: "No code check" };
+  const label: Record<string, string> = { interrupted: "Interrupted", error: "Run error", tirion: "Tirion", jira: "Jira", tracker: "Tracker", notify: "Report delivery", flaky: "Flaky test", blocked: "Blocked test", sonar: "No code check" };
   return `<section id="alfred-issues"><h2>What went wrong with Alfred <small>its own problems tonight, not the product's</small></h2>${
     m.selfIssues.length
       ? `<table class="grid"><tbody>${m.selfIssues
@@ -195,16 +197,17 @@ function details(m: Model) {
   const shas = m.bugs[0]?.shas;
   return `<section id="details"><h2>Run details</h2><dl class="kv">
     <dt>Run</dt><dd class="mono">${esc(m.id)}</dd>
-    <dt>Window</dt><dd>${hhmm(m.started)} – ${hhmm(m.finished)} (${duration(new Date(m.finished).getTime() - new Date(m.started).getTime())})${m.dutyUntil ? ` · on duty for late tickets until ${hhmm(m.dutyUntil)}, checking Jira every 10 minutes` : ""}</dd>
+    <dt>Window</dt><dd>${hhmm(m.started)} – ${hhmm(m.finished)} (${duration(new Date(m.finished).getTime() - new Date(m.started).getTime())})${m.dutyUntil ? ` · on duty for late tickets until ${hhmm(m.dutyUntil)}, checking ${esc(W.tracker)} every 10 minutes` : ""}</dd>
     <dt>Log</dt><dd class="mono">run.log (every step, timestamped)</dd>
     ${m.resumes.length ? `<dt>Resumed</dt><dd>${m.resumes.map(hhmm).join(", ")} — the run was interrupted and continued from its last checkpoint; finished work was not repeated</dd>` : ""}
-    ${shas ? `<dt>Compared</dt><dd>staging <span class="mono">${shortSha(shas.base)}</span> (main) vs QA <span class="mono">${shortSha(shas.head)}</span></dd>` : ""}
+    ${shas ? `<dt>Compared</dt><dd>staging <span class="mono">${shortSha(shas.base)}</span> (${esc(W.base)}) vs ${QA()} <span class="mono">${shortSha(shas.head)}</span></dd>` : ""}
     <dt>Omega runs</dt><dd>${m.tickets.filter((t) => t.omegaRun).map((t) => `${K(t.key)} <span class="mono muted">${esc(t.omegaRun)}</span>`).join("<br>") || "—"}</dd>
   </dl></section>`;
 }
 
 export function renderAlfred(m: Model) {
   K = keyLinker(m);
+  W = m.words;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alfred · Nightly QA report · ${esc(longDate(m.started))}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -344,7 +347,7 @@ code{font:12.5px "IBM Plex Mono",monospace;background:var(--raise);border:1px so
   <p class="when">${esc(longDate(m.started))}<br>${hhmm(m.started)} – ${hhmm(m.finished)} · ${esc(String(m.target))}</p>
   <nav class="nav"><h5>Tickets</h5>${[...m.tickets]
     .sort((a, b) => ORDER.indexOf(a.outcome) - ORDER.indexOf(b.outcome))
-    .map((t) => `<a href="${t.bugs[0] ? `#${esc(t.bugs[0].key)}` : "#tickets"}" title="${esc(`${t.key}: ${t.summary}`)}">${dot(RESULT[t.outcome]?.cls ?? "off")}<b>${esc(t.key)}</b><span>${esc(t.summary)}</span></a>`)
+    .map((t) => `<a href="${t.bugs[0] ? `#${esc(t.bugs[0].key)}` : "#tickets"}" title="${esc(`${t.key}: ${t.summary}`)}">${dot(RESULT()[t.outcome]?.cls ?? "off")}<b>${esc(t.key)}</b><span>${esc(t.summary)}</span></a>`)
     .join("")}</nav>
 </aside>
 <main>

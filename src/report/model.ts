@@ -52,9 +52,13 @@ export type Ticket = {
   error?: string;
 };
 
+/** How the team's tools name things; nights saved before this existed use the Jira/staging/QA defaults. */
+export type Words = { app: string; tracker: string; ready: string; passed: string; failed: string; base: string; mode: "shared" | "per-pr" };
+
 export type Model = {
   id: string;
   target: string;
+  words: Words;
   started: string;
   finished: string;
   tickets: Ticket[];
@@ -85,6 +89,14 @@ function diffFiles(diff = ""): DiffFile[] {
   return files;
 }
 
+/** A deep link to the changed file in the PR, where the host supports one; else the PR itself. */
+function fileLink(prUrl: string, f: DiffFile) {
+  // GitHub anchors a file in "Files changed" by the SHA-256 of its path; L<n> is a line on the old side.
+  if (prUrl.includes("github.com")) return `${prUrl}/files#diff-${createHash("sha256").update(f.file).digest("hex")}${f.oldStart ? `L${f.oldStart}` : ""}`;
+  if (prUrl.includes("dev.azure.com")) return `${prUrl}?_a=files&path=/${encodeURIComponent(f.file)}`;
+  return prUrl;
+}
+
 const read = (path: string) => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined);
 const dataUri = (path?: string) =>
   path && existsSync(path) ? `data:image/png;base64,${readFileSync(path).toString("base64")}` : undefined;
@@ -112,7 +124,7 @@ export function buildModel(night: any, nightDir: string): Model {
       const reproduced = b.verdict === "regression";
       return {
         key: b.key,
-        url: `${site}/browse/${b.key}`,
+        url: b.url ?? `${site}/browse/${b.key}`, // older nights stored only the Jira key
         created: b.created !== false,
         ticket: l.ticket,
         pr: l.pr?.number,
@@ -128,8 +140,7 @@ export function buildModel(night: any, nightDir: string): Model {
           touched && l.pr
             ? {
                 file: touched.file,
-                // GitHub anchors a file in "Files changed" by the SHA-256 of its path; L<n> is a line on the old side.
-                url: `${l.pr.url}/files#diff-${createHash("sha256").update(touched.file).digest("hex")}${touched.oldStart ? `L${touched.oldStart}` : ""}`,
+                url: fileLink(l.pr.url, touched),
                 lines: touched.oldStart ? `${touched.oldStart}–${touched.oldStart + Math.max((touched.oldLen ?? 1) - 1, 0)}` : "",
                 added: touched.added,
                 removed: touched.removed,
@@ -185,6 +196,7 @@ export function buildModel(night: any, nightDir: string): Model {
   return {
     id: night.id,
     target: night.target,
+    words: { app: night.target, tracker: "Jira", ready: "Ready for QA", passed: "Done", failed: "In Progress", base: "main", mode: "shared", ...night.words },
     started: night.started,
     finished: night.finished,
     tickets,
@@ -214,7 +226,7 @@ export function buildModel(night: any, nightDir: string): Model {
         .map((t) => ({
           kind: "sonar",
           key: t.key,
-          message: t.sonar!.status === "PENDING" ? "SonarQube had not analysed the PR's latest commit yet, so its code quality was not checked." : "SonarQube has no analysis for this PR (it targets a branch other than main), so its code quality was not checked.",
+          message: t.sonar!.status === "PENDING" ? "SonarQube had not analysed the PR's latest commit yet, so its code quality was not checked." : "SonarQube has no analysis for this PR (it may target a branch SonarQube does not analyse), so its code quality was not checked.",
         })),
     ],
   };

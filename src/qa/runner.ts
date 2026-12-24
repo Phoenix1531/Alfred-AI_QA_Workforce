@@ -1,9 +1,9 @@
 import { execSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { chromium } from "playwright";
-import { parse } from "yaml";
-import { actions, AssertionFailure, type Project, type Step } from "./actions.js";
+import type { Project } from "../config.js";
+import { AssertionFailure, open, type ActionSet, type Ctx, type Step } from "./actions.js";
 
 export type Scenario = {
   id: string;
@@ -27,47 +27,26 @@ export type ScenarioResult = {
   networkErrors: string[];
 };
 
-export function loadTarget(dir: string) {
-  const project: Project = parse(readFileSync(join(dir, "project.yaml"), "utf8"));
-  project.repo = resolve(dir, project.repo);
-  // Point at an already-running preview (used by the suite curator so Tirion's checks take seconds, not minutes).
-  if (process.env.ALFRED_TARGET_URL) {
-    project.baseUrl = process.env.ALFRED_TARGET_URL;
-    // A hosted test env (staging, QA) resets its data over HTTP, not with a local shell command.
-    if (project.envs) project.reset = project.envs.reset;
-  }
-  if (process.env.ALFRED_TARGET_REPO) project.repo = process.env.ALFRED_TARGET_REPO;
-  for (const url of [project.baseUrl, project.envs?.base, project.envs?.head].filter(Boolean) as string[]) {
-    const host = new URL(url).hostname;
-    // Safety: Alfred only tests local hosts or ones named as a test env (staging.x, flexfit-qa.up.railway.app, ...).
-    if (!["localhost", "127.0.0.1"].includes(host) && !/(^|[.-])(staging|qa|preview)[.-]/.test(host)) {
-      throw new Error(`Refusing to test a host not named as a test environment: ${host}`);
-    }
-  }
-  const scenarios = readdirSync(join(dir, "scenarios"), { recursive: true, encoding: "utf8" })
-    .filter((f) => f.endsWith(".yaml"))
-    .map((f) => parse(readFileSync(join(dir, "scenarios", f), "utf8")) as Scenario);
-  return { project, scenarios };
+export function validateScenario(s: Scenario, set: ActionSet) {
+  const unknown = s.steps.filter((st) => !(st.action in set.run)).map((st) => st.action);
+  if (unknown.length) throw new Error(`${s.id}: unknown steps ${unknown.join(", ")}`);
 }
 
-export function validateScenario(s: Scenario) {
-  const unknown = s.steps.filter((st) => !(st.action in actions)).map((st) => st.action);
-  if (unknown.length) throw new Error(`${s.id}: unknown actions ${unknown.join(", ")}`);
-}
-
-/** Known test data before each scenario: an HTTP reset path on hosted envs, else a shell command in the repo. */
+/** Known test data before each scenario: an HTTP reset on hosted envs, else a shell command in the checkout. */
 export async function resetData(project: Project) {
-  if (!project.reset) return;
-  if (!project.reset.startsWith("/")) return void execSync(project.reset, { cwd: project.repo, stdio: "ignore" });
-  const res = await fetch(new URL(project.reset, project.baseUrl), {
+  const r = project.reset;
+  if (!r) return;
+  if (r.command) return void execSync(r.command, { cwd: project.repo, stdio: "ignore" });
+  if (!r.post) return;
+  const res = await fetch(new URL(r.post, project.baseUrl), {
     method: "POST",
-    headers: { authorization: `Bearer ${process.env.ALFRED_RESET_TOKEN ?? ""}` },
+    headers: { authorization: `Bearer ${process.env[r.tokenEnv ?? "ALFRED_RESET_TOKEN"] ?? ""}` },
   });
   if (!res.ok) throw new Error(`Test data reset failed on ${project.baseUrl}: ${res.status}`);
 }
 
 export async function runScenario(project: Project, scenario: Scenario, outDir: string): Promise<ScenarioResult> {
-  validateScenario(scenario);
+  validateScenario(scenario, project.actions);
   const dir = join(outDir, scenario.id);
   mkdirSync(dir, { recursive: true });
   await resetData(project);
@@ -90,14 +69,20 @@ export async function runScenario(project: Project, scenario: Scenario, outDir: 
     consoleErrors,
     networkErrors,
   };
-  const ctx = { page, project, vars: {} as Record<string, any> };
+  const ctx: Ctx = {
+    page,
+    project,
+    vars: {},
+    open: (path) => open(page, path),
+    fail: (message, expected, actual) => new AssertionFailure(message, expected, actual),
+  };
 
   for (const [i, step] of scenario.steps.entries()) {
     const started = Date.now();
     const screenshot = join(dir, `${String(i + 1).padStart(2, "0")}-${step.action}.png`);
     let error: unknown;
     try {
-      await actions[step.action](ctx, step);
+      await project.actions.run[step.action](ctx, step);
     } catch (e) {
       error = e;
     }
