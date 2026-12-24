@@ -21,7 +21,7 @@ const flag = (name: string) => argv.includes(name);
 const opt = (name: string) => (flag(name) ? argv.splice(argv.indexOf(name), 2)[1] : undefined);
 const dirArg = opt("--dir");
 
-const usage = readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//")).slice(0, 14).map((l) => l.slice(3)).join("\n");
+const usage = readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//")).slice(0, 13).map((l) => l.slice(3)).join("\n");
 
 if (command === "init") {
   const { init } = await import("./commands/init.js");

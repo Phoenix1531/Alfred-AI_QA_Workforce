@@ -5,7 +5,7 @@ description: Generate Alfred's product map (.alfred/product-map.yaml) — the fe
 
 # Generate the product map
 
-1. Run `npx alfred map` (add `--no-explore` if the base env is not reachable, `--force` to replace an existing map;
+1. Run `alfred map` (add `--no-explore` if the base env is not reachable, `--force` to replace an existing map;
    otherwise a new map is written to `.alfred/product-map.draft.yaml` next to the old one).
    It scans routes, API handler code, data models and the README, crawls the base env as each test account, and an
    AI mapper writes features → flows → routes/components → rules, each with its sources. It takes a few minutes.

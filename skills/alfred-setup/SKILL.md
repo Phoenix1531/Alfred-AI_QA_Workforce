@@ -5,7 +5,10 @@ description: Set up Alfred, the AI QA workforce, in the current repository — w
 
 # Set up Alfred in this repo
 
-1. Run `npx alfred init` at the repo root. It detects the code host and base branch from git and asks for the tracker
+Alfred is not on npm: check `alfred --help` works first. If not, install it from GitHub as the README's Install
+section shows (never run `npx alfred`, which would fetch an unrelated npm package).
+
+1. Run `alfred init` at the repo root. It detects the code host and base branch from git and asks for the tracker
    and the test environments (fixed staging/QA URLs, local builds, or Vercel/Netlify/Cloudflare PR previews).
    In CI or without a terminal, pass flags: `--tracker jira --project KEY --provider static --base URL --head URL --yes`.
 2. Ask the user to copy `.alfred/.env.example` to `.alfred/.env` and fill in the tokens. Never type or ask for tokens
@@ -17,5 +20,5 @@ description: Set up Alfred, the AI QA workforce, in the current repository — w
    - `tracker.states`: the exact names of the "ready for QA", "passed" and "failed" states in their tracker.
    - `envs`: Alfred refuses hosts that are not named as test environments (staging, qa, preview) unless listed in
      `envs.allowHosts`. Never point it at production.
-4. Run `npx alfred doctor` and fix every ✗ line until it prints "All good".
+4. Run `alfred doctor` and fix every ✗ line until it prints "All good".
 5. Continue with the alfred-generate-product-map skill.
